@@ -7,9 +7,11 @@
    - NTN-F(Tesouro Prefixado com Juros Semestrais) 중 잔존만기가 10년에 가장 가까운 종목.
    - ⚠️ 2026-11 말부터 국고청 사이트가 GitHub 서버 접속을 막음(연결 단계에서 끊김) → 3)으로 최근일 보충
 3) ANBIMA 일별 국채 시장금리 파일: https://www.anbima.com.br/informacoes/merc-sec/arqs/msAAMMDD.txt
-   - 최근 며칠치만 받을 수 있음(오래된 날짜는 404) → 과거 이력은 국고청, 최근일만 ANBIMA
-   - 구분자 '@', 소수점 ',', 열: Titulo@Data Referencia@...@Data Vencimento@Tx. Compra@Tx. Venda@Tx. Indicativas@...
-   - 같은 NTN-F 종목의 'Tx. Indicativas'(시장 지표금리). 국고청 값(개인 매수 금리, 오전)과 수~20bp 차이 날 수 있음
+   - 'Tx. Indicativas' = 시장 종가 기준 지표금리 (블룸버그·HTS의 브라질 국채 금리와 같은 기준, 매매에서 보는 값)
+   - 최근 약 1주(영업일 6~7일)치만 받을 수 있음(오래된 날짜는 404)
+   - 구분자 '@', 소수점 ',', 열: Titulo@Data Referencia@...@Data Vencimento@Tx. Compra@Tx. Venda@Tx. Indicativas@PU@...
+   → 브라질 국채 10년(source: anbima): ANBIMA로 받을 수 있는 날은 전부 ANBIMA, 그 이전 과거만 국고청(2)
+     (국고청은 개인 매수 금리·오전 기준이라 같은 날 종가와 수~수십 bp 차이 날 수 있음)
 """
 from __future__ import annotations
 
@@ -137,5 +139,25 @@ def fetch_anbima(ind: dict, days: int = 10) -> list[list]:
     return sorted(out)
 
 
+def fetch_anbima_hist(ind: dict, start: date, end: date) -> list[list]:
+    """ANBIMA 지표금리(주 출처) + ANBIMA에 없는 과거만 국고청.
+    - 평소(증분): start = 저장된 마지막 날(lookback_days: 0) → ANBIMA만으로 충분
+    - 며칠 실패해 ANBIMA 범위보다 오래된 빈칸이 생기면 국고청으로 채워보고, 안 되면 빈칸으로 둠
+    - 처음부터 다시 받기(--full)처럼 긴 과거가 필요한데 국고청이 안 되면 실패 처리 (저장된 이력을 지우지 않게)"""
+    rows = fetch_anbima(ind, days=14)
+    first = date.fromisoformat(rows[0][0])
+    old = []
+    if start < first:
+        try:
+            old = [r for r in fetch_tesouro(ind, start, first - timedelta(days=1)) if r[0] < rows[0][0]]
+        except Exception as e:  # noqa: BLE001
+            if (first - start).days > 60:
+                raise CollectorError(f"과거 이력(국고청) 받기 실패 — 저장된 이력 유지: {e}") from e
+            log.info("  · %s~%s 빈칸: 국고청 접속 실패(%s)", start, first - timedelta(days=1), str(e)[:60])
+    return old + rows
+
+
 def fetch(ind: dict, start: date, end: date) -> list[list]:
+    if ind["source"] == "anbima":
+        return fetch_anbima_hist(ind, start, end)
     return fetch_tesouro(ind, start, end) if ind["source"] == "tesouro" else fetch_sgs(ind, start, end)

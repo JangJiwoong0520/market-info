@@ -23,7 +23,7 @@ from collectors.common import CollectorError, mask, parse_date, today_kst
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "docs" / "data"
 LOGS = ROOT / "logs"
-COLLECTORS = {"ecos": ecos, "fred": fred, "yahoo": yahoo, "bcb": brazil, "tesouro": brazil, "customs": customs,
+COLLECTORS = {"ecos": ecos, "fred": fred, "yahoo": yahoo, "bcb": brazil, "tesouro": brazil, "anbima": brazil, "customs": customs,
               "treasury": treasury, "cnn": sentiment, "alternative": sentiment,
               "stockhub": sentiment}
 
@@ -86,7 +86,7 @@ def fetch_window(ind: dict, old: dict | None, cfg: dict, full: bool) -> date:
         return max(first, date(int(last[:4]) - 2, int(last[5:7]), 1))
     if ind.get("cycle") in ("M", "Q"):                   # 월간·분기 지표는 작아서 매번 전체
         return first
-    return max(first, parse_date(old["series"][-1][0]) - timedelta(days=30))
+    return max(first, parse_date(old["series"][-1][0]) - timedelta(days=ind.get("lookback_days", 30)))
 
 
 def yoy(series: list[list]) -> list[list]:

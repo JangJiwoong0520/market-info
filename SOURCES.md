@@ -40,12 +40,19 @@
 - ⚠️ 2026-11-30 확인: GitHub Actions 서버에서는 국고청 사이트(www.tesourotransparente.gov.br) 접속이 막힘
   (첫 페이지까지 TLS 연결 단계에서 끊김, 11월 말부터). 다른 곳에서는 받아짐 → 과거 이력은 국고청 유지, 최근일은 아래 ANBIMA로 보충
 
-## ANBIMA (브라질 금융시장협회) — 국채 시장금리 일별 파일 (브라질 국채 10년 최근일 보충)
+## ANBIMA (브라질 금융시장협회) — 국채 시장금리 일별 파일 (브라질 국채 10년 주 출처, 2026-11-30부터)
 - `https://www.anbima.com.br/informacoes/merc-sec/arqs/msAAMMDD.txt` (예: ms261127.txt = 2026-11-27). GitHub 서버에서 접속됨
 - 구분자 `@`, 소수점 `,`. 열: `Titulo@Data Referencia@Codigo SELIC@Data Base/Emissao@Data Vencimento@Tx. Compra@Tx. Venda@Tx. Indicativas@PU@...`
 - 최근 며칠치만 받을 수 있음 (1년 전·5년 전 날짜는 404) → 과거 이력은 받을 수 없음
 - 같은 NTN-F 2037-01-01 종목 비교(2026-11-27): ANBIMA 지표금리 14.28 / 국고청 매수금리(오전) 14.02 → 출처가 바뀌는 날 수십 bp 차이가 날 수 있음
-- robots.txt 없음(404). 공개 게시: ⚠️ 협회 자료 — 개인 참고용 결정(2026-11-10)에 따라 사용, `config.yaml`의 `fill_from: anbima`를 지우면 끔
+- `Tx. Indicativas` = 장 마감 기준 지표금리(시장 표준, 매매에서 보는 값). 가격(PU)→금리 계산식(252영업일, 반기 쿠폰 48.80885, 브라질 공휴일)으로 ANBIMA 값과 소수점 넷째 자리까지 일치 확인
+- 사용 방식: ANBIMA로 받을 수 있는 날(최근 약 1주)은 전부 ANBIMA, 그 이전 과거는 국고청 (`config.yaml` br10y `source: anbima`)
+- robots.txt 없음(404). 공개 게시: ⚠️ 협회 자료 — 개인 참고용 결정(2026-11-10)에 따라 사용. 문제가 되면 br10y의 `source`를 `tesouro`로 되돌림
+
+## 브라질 중앙은행 국채 거래 자료 (검토 후 사용 안 함, 2026-11-30)
+- `https://www4.bcb.gov.br/pom/demab/negociacoes/download/NegTAAAAMM.ZIP` — 월별, 2006년부터, 매일 밤 갱신, GitHub 서버에서 접속됨
+- NTN-F는 금리 칸이 비어 있고 가격(PU 최소·평균·최대)만 있음. 평균가격으로 계산한 금리가 시장 종가와 크게 다름
+  (2026-11-27 2037년물: 평균가격 기준 15.02% vs ANBIMA 14.28%, 가격 범위 783~863 — 레포 등 비시장 거래가 섞인 것으로 보임) → 과거 이력용으로 쓰지 않음
 
 ## 관세청 품목별 수출입실적 (공공데이터포털)
 - 페이지: https://www.data.go.kr/data/15101609/openapi.do — "관세청_품목별 수출입실적 (GW)"

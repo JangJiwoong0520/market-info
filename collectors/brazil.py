@@ -5,6 +5,11 @@
    - Selic(432)은 다음 회의 전까지 미래 날짜가 채워져 있어 오늘 이후는 버린다.
 2) 국고청 Tesouro Direto 금리 CSV (ODbL 라이선스)
    - NTN-F(Tesouro Prefixado com Juros Semestrais) 중 잔존만기가 10년에 가장 가까운 종목.
+   - ⚠️ 2026-11 말부터 국고청 사이트가 GitHub 서버 접속을 막음(연결 단계에서 끊김) → 3)으로 최근일 보충
+3) ANBIMA 일별 국채 시장금리 파일: https://www.anbima.com.br/informacoes/merc-sec/arqs/msAAMMDD.txt
+   - 최근 며칠치만 받을 수 있음(오래된 날짜는 404) → 과거 이력은 국고청, 최근일만 ANBIMA
+   - 구분자 '@', 소수점 ',', 열: Titulo@Data Referencia@...@Data Vencimento@Tx. Compra@Tx. Venda@Tx. Indicativas@...
+   - 같은 NTN-F 종목의 'Tx. Indicativas'(시장 지표금리). 국고청 값(개인 매수 금리, 오전)과 수~20bp 차이 날 수 있음
 """
 from __future__ import annotations
 
@@ -24,8 +29,10 @@ TD_DATASET = "df56aa42-484a-4a59-8184-7676580c81e3"   # Taxas dos Títulos Ofert
 # 위 데이터셋의 CSV 주소 (2026-11-30 카탈로그에서 확인). 카탈로그 조회가 끊기면 이 주소로 바로 받는다
 TD_CSV = ("https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
           "resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv")
-# 국고청 사이트는 접속이 자주 끊김(연결 리셋) → 다른 출처보다 재시도를 길게 (2·4·8·16·32·64초)
-TD_RETRIES = 6
+# 국고청 사이트는 GitHub 서버에서 접속이 막혀 있어 오래 기다려도 소용없음 → 짧게 시도하고 ANBIMA로 보충
+TD_RETRIES = 2
+ANBIMA = "https://www.anbima.com.br/informacoes/merc-sec/arqs/ms{d}.txt"
+ANBIMA_TITLE = {"Tesouro Prefixado com Juros Semestrais": "NTN-F"}
 
 
 def _br_date(s: str) -> date:
@@ -68,7 +75,7 @@ def fetch_sgs(ind: dict, start: date, end: date) -> list[list]:
 def _td_csv_url() -> str:
     """카탈로그에서 최신 CSV 주소를 찾는다. 카탈로그 접속이 실패하면 확인해 둔 주소(TD_CSV) 사용."""
     try:
-        meta = get(CKAN, params={"id": TD_DATASET}, retries=2).json()
+        meta = get(CKAN, params={"id": TD_DATASET}, timeout=30, retries=1).json()
         for res in meta["result"]["resources"]:
             if res.get("format", "").upper() == "CSV":
                 return res["url"]
@@ -78,7 +85,7 @@ def _td_csv_url() -> str:
 
 
 def fetch_tesouro(ind: dict, start: date, end: date) -> list[list]:
-    text = get(_td_csv_url(), timeout=180, retries=TD_RETRIES).content.decode("latin-1")
+    text = get(_td_csv_url(), timeout=180, retries=TD_RETRIES).content.decode("latin-1")   # 약 15MB
     target = ind.get("target_years", 10)
     want = ind["title_type"]
     best: dict[date, tuple[float, float]] = {}   # 기준일 → (만기와 목표의 차이, 금리)
@@ -96,6 +103,38 @@ def fetch_tesouro(ind: dict, start: date, end: date) -> list[list]:
         if base not in best or gap < best[base][0]:
             best[base] = (gap, rate)
     return [[d.isoformat(), v[1]] for d, v in sorted(best.items())]
+
+
+def fetch_anbima(ind: dict, days: int = 10) -> list[list]:
+    """ANBIMA 최근 영업일 파일에서 잔존만기가 목표(10년)에 가장 가까운 종목의 지표금리."""
+    code = ANBIMA_TITLE[ind["title_type"]]
+    target = ind.get("target_years", 10)
+    out = []
+    today = today_kst()
+    for i in range(days):
+        d = today - timedelta(days=i)
+        if d.weekday() >= 5:                                  # 주말은 파일 없음
+            continue
+        try:                                                  # 공휴일·아직 안 나온 날은 404 → 건너뜀
+            text = get(ANBIMA.format(d=d.strftime("%y%m%d")), timeout=30, retries=1,
+                       headers={"User-Agent": "Mozilla/5.0"}).content.decode("latin-1")
+        except CollectorError:
+            continue
+        best = None
+        for line in text.splitlines():
+            f = line.split("@")
+            if len(f) < 8 or f[0] != code:
+                continue
+            base = datetime.strptime(f[1], "%Y%m%d").date()
+            years = (datetime.strptime(f[4], "%Y%m%d").date() - base).days / 365.25
+            rate = to_float(f[7].replace(",", "."))
+            if rate and (best is None or abs(years - target) < best[0]):
+                best = (abs(years - target), base, rate)
+        if best:
+            out.append([best[1].isoformat(), round(best[2], 4)])
+    if not out:
+        raise CollectorError(f"ANBIMA 최근 {days}일 파일에서 {code} 값을 찾지 못함")
+    return sorted(out)
 
 
 def fetch(ind: dict, start: date, end: date) -> list[list]:

@@ -37,6 +37,15 @@
 - 컬럼: `Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;...`
 - 10년 근사: `Tesouro Prefixado com Juros Semestrais`(NTN-F) 중 잔존만기 10년에 가장 가까운 종목 (예: 2026-11-06 기준 2037-01-01 만기, Taxa Venda 15.21)
 - 공개 게시: ✅ 라이선스 ODbL(Open Data Commons) — 출처 표시 조건
+- ⚠️ 2026-11-30 확인: GitHub Actions 서버에서는 국고청 사이트(www.tesourotransparente.gov.br) 접속이 막힘
+  (첫 페이지까지 TLS 연결 단계에서 끊김, 11월 말부터). 다른 곳에서는 받아짐 → 과거 이력은 국고청 유지, 최근일은 아래 ANBIMA로 보충
+
+## ANBIMA (브라질 금융시장협회) — 국채 시장금리 일별 파일 (브라질 국채 10년 최근일 보충)
+- `https://www.anbima.com.br/informacoes/merc-sec/arqs/msAAMMDD.txt` (예: ms261127.txt = 2026-11-27). GitHub 서버에서 접속됨
+- 구분자 `@`, 소수점 `,`. 열: `Titulo@Data Referencia@Codigo SELIC@Data Base/Emissao@Data Vencimento@Tx. Compra@Tx. Venda@Tx. Indicativas@PU@...`
+- 최근 며칠치만 받을 수 있음 (1년 전·5년 전 날짜는 404) → 과거 이력은 받을 수 없음
+- 같은 NTN-F 2037-01-01 종목 비교(2026-11-27): ANBIMA 지표금리 14.28 / 국고청 매수금리(오전) 14.02 → 출처가 바뀌는 날 수십 bp 차이가 날 수 있음
+- robots.txt 없음(404). 공개 게시: ⚠️ 협회 자료 — 개인 참고용 결정(2026-11-10)에 따라 사용, `config.yaml`의 `fill_from: anbima`를 지우면 끔
 
 ## 관세청 품목별 수출입실적 (공공데이터포털)
 - 페이지: https://www.data.go.kr/data/15101609/openapi.do — "관세청_품목별 수출입실적 (GW)"

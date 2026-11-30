@@ -114,22 +114,34 @@ def compress_steps(series: list[list]) -> list[list]:
     return out
 
 
-def fill_latest(ind: dict, new: list[list], start: date) -> list[list]:
-    """원 출처가 하루 늦게 올리는 지표(ECOS 코스피 등)의 빈 최근일을 Yahoo 값으로 잠정 채움.
-    다음 실행에서 원 출처 값이 들어오면 그 값으로 덮어쓴다. 실패해도 원 출처 값은 그대로."""
-    sym = ind.get("latest_from")
-    if not sym:
-        return []
+FILL_LABEL = {"yahoo": " (최근일 Yahoo 잠정)", "anbima": " (최근일 ANBIMA)"}
+
+
+def fill_latest(ind: dict, new: list[list], start: date, old_series: list[list]) -> tuple[list[list], str]:
+    """원 출처에 아직 없는 최근일을 다른 출처로 채움. 반환: (채운 값, 출처 이름)
+    - latest_from: "^KS11" → Yahoo (ECOS 코스피·코스닥은 하루 늦게 올라옴)
+    - fill_from: anbima    → ANBIMA 일별 국채 금리 (국고청 사이트가 GitHub 서버 접속을 막음)
+    원 출처 값이 들어오면 그 날짜는 원 출처 값으로 덮어쓴다. 실패해도 원 출처 값은 그대로."""
+    sym, src = ind.get("latest_from"), ind.get("fill_from")
+    if not sym and not src:
+        return [], ""
+    name = "yahoo" if sym else src
     try:
-        y = yahoo.fetch({"symbol": sym}, max(start, today_kst() - timedelta(days=10)), today_kst())
+        if sym:
+            rows = yahoo.fetch({"symbol": sym}, max(start, today_kst() - timedelta(days=10)), today_kst())
+        elif src == "anbima":
+            rows = brazil.fetch_anbima(ind)
+        else:
+            raise CollectorError(f"알 수 없는 fill_from: {src}")
     except Exception as e:  # noqa: BLE001
         log.warning("  ✗ %s 최근일 보충 실패: %s", ind["id"], mask(str(e))[:120])
-        return []
-    last = new[-1][0] if new else ""
-    out = [r for r in y if r[0] > last]
+        return [], name
+    # 원 출처가 이번에 실패했으면(new 없음) 저장돼 있던 마지막 날짜 이후만
+    last = new[-1][0] if new else (old_series[-1][0] if old_series else "")
+    out = [r for r in rows if r[0] > last]
     if out:
-        log.info("  + 최근일 Yahoo 잠정값: %s", ", ".join(r[0] for r in out))
-    return out
+        log.info("  + 최근일 %s 값: %s", name, ", ".join(r[0] for r in out))
+    return out, name
 
 
 # ── 지표 1개 수집 ─────────────────────────────────────────
@@ -142,15 +154,22 @@ def collect_one(ind: dict, cfg: dict, full: bool) -> tuple[dict, str | None]:
     }
     try:
         start = fetch_window(ind, old, cfg, full)
-        new = COLLECTORS[ind["source"]].fetch(ind, start, today_kst())
+        main_err = None
+        try:
+            new = COLLECTORS[ind["source"]].fetch(ind, start, today_kst())
+        except Exception as e:  # noqa: BLE001
+            if not ind.get("fill_from") or not old:     # 보충 출처가 없으면 원래대로 실패 처리
+                raise
+            main_err, new = e, []
+            log.warning("  ✗ 원 출처 실패 → 보충 출처로만 갱신: %s", mask(str(e))[:150])
         if ind.get("transform") == "yoy":
             new = yoy(new)
-        if not new:
-            raise CollectorError("받은 데이터가 0건")
         incremental = old and not full and (ind.get("cycle") not in ("M", "Q") or ind["source"] == "customs")
         keep_old = old["series"] if incremental else []
+        filled, fill_name = fill_latest(ind, new, start, keep_old)
+        if not new and not filled:
+            raise main_err or CollectorError("받은 데이터가 0건")
         series = merge(keep_old, new)
-        filled = fill_latest(ind, new, start)
         if filled:
             series = merge(series, filled)
         series = [s for s in series if s[0] >= cfg["history_start"][: len(s[0])]]
@@ -159,7 +178,7 @@ def collect_one(ind: dict, cfg: dict, full: bool) -> tuple[dict, str | None]:
         if ind.get("step"):
             series = compress_steps(series)
         if filled and series[-1][0] == filled[-1][0]:
-            base["source"] += " (최근일 Yahoo 잠정)"
+            base["source"] += FILL_LABEL.get(fill_name, "")
         obj = {**base, "as_of": series[-1][0], "updated_at": now_kst(), "status": "ok", "series": series}
         write_json(ind["id"], obj)
         return obj, None

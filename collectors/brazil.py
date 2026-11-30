@@ -12,11 +12,20 @@ import csv
 import io
 from datetime import date, datetime, timedelta
 
+import logging
+
 from .common import CollectorError, get, today_kst, to_float
+
+log = logging.getLogger("market-info")
 
 SGS = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados"
 CKAN = "https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show"
 TD_DATASET = "df56aa42-484a-4a59-8184-7676580c81e3"   # Taxas dos Títulos Ofertados pelo Tesouro Direto
+# 위 데이터셋의 CSV 주소 (2026-11-30 카탈로그에서 확인). 카탈로그 조회가 끊기면 이 주소로 바로 받는다
+TD_CSV = ("https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
+          "resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv")
+# 국고청 사이트는 접속이 자주 끊김(연결 리셋) → 다른 출처보다 재시도를 길게 (2·4·8·16·32·64초)
+TD_RETRIES = 6
 
 
 def _br_date(s: str) -> date:
@@ -57,15 +66,19 @@ def fetch_sgs(ind: dict, start: date, end: date) -> list[list]:
 
 
 def _td_csv_url() -> str:
-    meta = get(CKAN, params={"id": TD_DATASET}).json()
-    for res in meta["result"]["resources"]:
-        if res.get("format", "").upper() == "CSV":
-            return res["url"]
-    raise CollectorError("Tesouro CSV 주소를 찾지 못함")
+    """카탈로그에서 최신 CSV 주소를 찾는다. 카탈로그 접속이 실패하면 확인해 둔 주소(TD_CSV) 사용."""
+    try:
+        meta = get(CKAN, params={"id": TD_DATASET}, retries=2).json()
+        for res in meta["result"]["resources"]:
+            if res.get("format", "").upper() == "CSV":
+                return res["url"]
+    except Exception as e:  # noqa: BLE001
+        log.info("  · 국고청 카탈로그 접속 실패(%s) → 저장해 둔 CSV 주소로 받음", str(e)[:80])
+    return TD_CSV
 
 
 def fetch_tesouro(ind: dict, start: date, end: date) -> list[list]:
-    text = get(_td_csv_url(), timeout=180).content.decode("latin-1")
+    text = get(_td_csv_url(), timeout=180, retries=TD_RETRIES).content.decode("latin-1")
     target = ind.get("target_years", 10)
     want = ind["title_type"]
     best: dict[date, tuple[float, float]] = {}   # 기준일 → (만기와 목표의 차이, 금리)

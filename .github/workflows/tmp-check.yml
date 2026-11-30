@@ -4,7 +4,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - run: |
+      - shell: bash {0}
+        run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
           t() { printf "%-95s " "$1 [$2]"; if [ "$2" = ua ]; then curl -s -o /tmp/o -A "$UA" --max-time 40 -w "%{http_code} %{size_download}B %{time_total}s" "$1"; else curl -s -o /tmp/o --max-time 40 -w "%{http_code} %{size_download}B %{time_total}s" "$1"; fi; echo " exit=$? $(head -c 120 /tmp/o 2>/dev/null | tr -d '\n\r' | tr -c '[:print:]' '.')"; }
           t "https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=df56aa42-484a-4a59-8184-7676580c81e3" plain

@@ -117,14 +117,14 @@ def compress_steps(series: list[list]) -> list[list]:
 FILL_LABEL = {"yahoo": " (최근일 Yahoo 잠정)", "anbima": " (최근일 ANBIMA)"}
 
 
-def fill_latest(ind: dict, new: list[list], start: date, old_series: list[list]) -> tuple[list[list], str]:
-    """원 출처에 아직 없는 최근일을 다른 출처로 채움. 반환: (채운 값, 출처 이름)
+def fill_latest(ind: dict, new: list[list], start: date, old_series: list[list]) -> tuple[list[list], str, bool]:
+    """원 출처에 아직 없는 최근일을 다른 출처로 채움. 반환: (채운 값, 출처 이름, 보충 출처 접속 성공 여부)
     - latest_from: "^KS11" → Yahoo (ECOS 코스피·코스닥은 하루 늦게 올라옴)
     - fill_from: anbima    → ANBIMA 일별 국채 금리 (국고청 사이트가 GitHub 서버 접속을 막음)
     원 출처 값이 들어오면 그 날짜는 원 출처 값으로 덮어쓴다. 실패해도 원 출처 값은 그대로."""
     sym, src = ind.get("latest_from"), ind.get("fill_from")
     if not sym and not src:
-        return [], ""
+        return [], "", False
     name = "yahoo" if sym else src
     try:
         if sym:
@@ -135,13 +135,15 @@ def fill_latest(ind: dict, new: list[list], start: date, old_series: list[list])
             raise CollectorError(f"알 수 없는 fill_from: {src}")
     except Exception as e:  # noqa: BLE001
         log.warning("  ✗ %s 최근일 보충 실패: %s", ind["id"], mask(str(e))[:120])
-        return [], name
+        return [], name, False
     # 원 출처가 이번에 실패했으면(new 없음) 저장돼 있던 마지막 날짜 이후만
     last = new[-1][0] if new else (old_series[-1][0] if old_series else "")
     out = [r for r in rows if r[0] > last]
     if out:
         log.info("  + 최근일 %s 값: %s", name, ", ".join(r[0] for r in out))
-    return out, name
+    elif rows:
+        log.info("  · %s 최신 %s — 저장된 값보다 새 값 없음", name, rows[-1][0])
+    return out, name, True
 
 
 # ── 지표 1개 수집 ─────────────────────────────────────────
@@ -166,8 +168,8 @@ def collect_one(ind: dict, cfg: dict, full: bool) -> tuple[dict, str | None]:
             new = yoy(new)
         incremental = old and not full and (ind.get("cycle") not in ("M", "Q") or ind["source"] == "customs")
         keep_old = old["series"] if incremental else []
-        filled, fill_name = fill_latest(ind, new, start, keep_old)
-        if not new and not filled:
+        filled, fill_name, fill_ok = fill_latest(ind, new, start, keep_old)
+        if not new and not filled and not (main_err and fill_ok):   # 보충 출처는 접속됐는데 새 날짜가 없을 뿐이면 정상
             raise main_err or CollectorError("받은 데이터가 0건")
         series = merge(keep_old, new)
         if filled:
@@ -177,8 +179,9 @@ def collect_one(ind: dict, cfg: dict, full: bool) -> tuple[dict, str | None]:
         series = [[k, round(v, nd)] for k, v in series]
         if ind.get("step"):
             series = compress_steps(series)
-        if filled and series[-1][0] == filled[-1][0]:
-            base["source"] += FILL_LABEL.get(fill_name, "")
+        label = FILL_LABEL.get(fill_name, "")
+        if (filled and series[-1][0] == filled[-1][0]) or (label and not new and old.get("source", "").endswith(label)):
+            base["source"] += label
         obj = {**base, "as_of": series[-1][0], "updated_at": now_kst(), "status": "ok", "series": series}
         write_json(ind["id"], obj)
         return obj, None

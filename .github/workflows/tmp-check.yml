@@ -1,0 +1,18 @@
+name: 임시 점검 (확인 후 삭제)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash {0}
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+          cd /tmp
+          for m in 202611 202610 201611 200601; do
+            echo "=== NegT$m.ZIP"
+            curl -s -A "$UA" --max-time 60 -o n.zip -w "%{http_code} %{size_download}B %{content_type}\n" "https://www4.bcb.gov.br/pom/demab/negociacoes/download/NegT$m.ZIP"
+            rm -rf x && mkdir x && (unzip -o -q n.zip -d x 2>&1 | head -2); ls -la x | head
+            f=$(ls x/* 2>/dev/null | head -1); [ -n "$f" ] && { iconv -f latin1 -t utf-8 "$f" | head -3; iconv -f latin1 -t utf-8 "$f" | grep -i "NTN-F" | tail -4; wc -l "$f"; }
+          done
+          echo "=== docs"; curl -s -A "$UA" --max-time 30 -o d.pdf -w "%{http_code} %{size_download}B\n" "https://www.bcb.gov.br/conteudo/dadosabertos/BCBDemab/Negocia%C3%A7%C3%A3o%20de%20T%C3%ADtulos%20Federais%20no%20Mercado%20Secund%C3%A1rio.pdf"; (pdftotext d.pdf - 2>/dev/null || true) | head -60
+          echo "=== anbima days"; for d in 261127 261126 261125 261124 261123 261119 261118 261117 261113 261103; do printf "ms$d "; curl -s -A "$UA" --max-time 30 -o /dev/null -w "%{http_code}\n" "https://www.anbima.com.br/informacoes/merc-sec/arqs/ms$d.txt"; done

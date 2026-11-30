@@ -7,16 +7,10 @@ jobs:
       - shell: bash {0}
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
-          t() { printf "%-95s " "$1 [$2]"; if [ "$2" = ua ]; then curl -s -o /tmp/o -A "$UA" --max-time 40 -w "%{http_code} %{size_download}B %{time_total}s" "$1"; else curl -s -o /tmp/o --max-time 40 -w "%{http_code} %{size_download}B %{time_total}s" "$1"; fi; echo " exit=$? $(head -c 120 /tmp/o 2>/dev/null | tr -d '\n\r' | tr -c '[:print:]' '.')"; }
-          t "https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=df56aa42-484a-4a59-8184-7676580c81e3" plain
-          t "https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=df56aa42-484a-4a59-8184-7676580c81e3" ua
-          t "https://www.tesourotransparente.gov.br/" ua
-          t "https://www.tesourodireto.com.br/json/br/com/b3/tesourodireto/service/api/treasurybondsinfo.json" ua
-          t "https://dados.gov.br/" ua
-          t "https://www.bcb.gov.br/" ua
-          t "https://dadosabertos.bcb.gov.br/api/3/action/package_search?q=titulos%20mercado%20secundario&rows=5" ua
-          t "https://olinda.bcb.gov.br/olinda/servico/" ua
-          t "https://www4.bcb.gov.br/pom/demab/negociacoes/" ua
-          t "https://www.anbima.com.br/informacoes/merc-sec/arqs/ms251127.txt" ua
-          t "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json" plain
-          curl -s -A "$UA" --max-time 40 "https://dadosabertos.bcb.gov.br/api/3/action/package_search?q=titulos%20federais%20mercado%20secundario&rows=8" | python3 -c "import json,sys;d=json.load(sys.stdin);[print('-',p['name'],'|',p['title'],'|',[r.get('url') for r in p['resources'][:3]]) for p in d['result']['results']]" || true
+          for d in 261127 261126 251128 211126 161125 061124; do
+            echo "=== ms$d.txt"
+            curl -s -A "$UA" --max-time 40 -o /tmp/ms.txt -w "%{http_code} %{size_download}B\n" "https://www.anbima.com.br/informacoes/merc-sec/arqs/ms$d.txt"
+            iconv -f latin1 -t utf-8 /tmp/ms.txt | head -3
+            iconv -f latin1 -t utf-8 /tmp/ms.txt | grep -E "^NTN-F" | head -8
+          done
+          echo "=== robots"; curl -s -A "$UA" --max-time 20 https://www.anbima.com.br/robots.txt | head -20

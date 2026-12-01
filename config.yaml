@@ -31,6 +31,7 @@ sources:
   yahoo:   { name: Yahoo Finance, url: "https://finance.yahoo.com" }
   bcb:     { name: 브라질 중앙은행, url: "https://www.bcb.gov.br" }
   tesouro: { name: 브라질 국고청, url: "https://www.tesourotransparente.gov.br" }
+  motir:   { name: "산업통상부(수출입 동향)", url: "https://www.motir.go.kr" }   # 잠정 수출 (매월 1일 보도자료)
   anbima:  { name: "ANBIMA 지표금리 (과거: 브라질 국고청)", url: "https://www.anbima.com.br" }   # 브라질 국채 10년 (개인 참고용)
   customs: { name: 관세청, url: "https://www.data.go.kr/data/15101609/openapi.do" }
   derived: { name: 한국은행·브라질 중앙은행, url: "" }
@@ -280,6 +281,12 @@ calendar_actuals:
   "Prelim GDP q/q":              { series: A191RL1Q225SBEA, calc: level }
   "Final GDP q/q":               { series: A191RL1Q225SBEA, calc: level }
   "JOLTS Job Openings":          { series: JTSJOL,   calc: level, scale: 1000 }
+
+# ── 잠정 수출 (산업통상부 매월 1일 '수출입 동향' 보도자료 PDF의 20대 품목 표) ──
+#  품목 분류가 관세청 HS 4단위 카드와 달라 별도 표로 보여줌. 확정치는 관세청 카드에 매월 10일 전후 반영
+exports_flash:
+  enabled: true
+  board: ATCL3f49a5a8c   # 보도·참고자료 게시판 (2026-12-01 확인)
 
 # ── 경제지표 해석 (지표 한눈에) ─────────────────────────────
 # 규칙으로 자동 분류한 참고용 해석. 결과는 manifest.json의 macro_view에 저장(일일 브리핑도 재사용 가능)

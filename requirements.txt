@@ -3,3 +3,4 @@ PyYAML>=6.0
 pandas>=2.1
 yfinance>=0.2.50
 tzdata>=2024.1   # Windows에서 시간대 변환용
+pdfplumber>=0.11   # 산업통상부 보도자료 PDF 표 읽기

@@ -182,6 +182,21 @@ section{padding:26px 0 6px}
 .tip .r{display:flex;align-items:center;gap:6px}
 .tip .r i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .tip .r b{margin-left:auto;padding-left:12px}
+.xf{background:var(--panel);border:1px solid var(--bd);border-radius:10px;margin-bottom:12px}
+.xfh{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:flex-end;padding:12px 14px 10px;border-bottom:1px solid var(--bd2)}
+.xfh h3{margin:0;font-size:15px;font-weight:800}
+.xft{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.xft b{font-size:22px;font-weight:800;letter-spacing:-.3px}.xft .l{font-size:12px;color:var(--mute)}
+.xft .up,.xft .dn{font-weight:700}
+.xtb{width:100%;border-collapse:collapse;font-size:13px}
+.xtb th{font-size:11.5px;color:var(--mute);font-weight:600;text-align:left;padding:8px 14px;border-bottom:1px solid var(--bd)}
+.xtb th small{font-weight:400}
+.xtb td{padding:7px 14px;border-bottom:1px solid var(--bd2)}
+.xtb .n{text-align:right;white-space:nowrap}.xtb td.m{color:var(--mute)}
+.xtb tr.more{display:none}.xtb.all tr.more{display:table-row}
+.xff{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px 10px;font-size:12px}
+.xmore{font:inherit;font-size:12.5px;font-weight:600;color:var(--acc);background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:6px 10px;cursor:pointer}
+@media (max-width:420px){.xtb th,.xtb td{padding:7px 10px}}
 .mv{background:var(--panel);border:1px solid var(--bd);border-radius:10px;margin-bottom:12px}
 .mvh{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:flex-start;padding:12px 14px 9px;border-bottom:1px solid var(--bd2)}
 .mvh h3{margin:0;font-size:15px;font-weight:800}
@@ -426,7 +441,7 @@ function sectionHTML(s){
   if(s.type==="earnings") return `<section id="${s.id}">${head}<div class="cal" id="earnBox"><div class="empty">실적발표 일정 불러오는 중…</div></div></section>`;
   if(s.type==="fav") return `<section id="${s.id}">${head}<div id="favBody"></div></section>`;
   const g3=(s.cards||[]).every(c=>!c.lines||c.lines.length<2)&&s.type!=="exports"&&s.id!=="macro";
-  return `<section id="${s.id}">${head}${s.id==="macro"?macroPanelHTML():""}<div class="grid${g3?" g3":""}">${(s.cards||[]).map(c=>cardHTML(c,s)).join("")}</div></section>`;
+  return `<section id="${s.id}">${head}${s.id==="macro"?macroPanelHTML():""}${s.type==="exports"?flashHTML():""}<div class="grid${g3?" g3":""}">${(s.cards||[]).map(c=>cardHTML(c,s)).join("")}</div></section>`;
 }
 
 const LINE_COLORS=["--s1","--s2","--s3"];
@@ -480,6 +495,27 @@ function cardHTML(card,s,pre=""){
     <div class="cf"><a href="${DATA}${card.main}.json" target="_blank" rel="noopener">원본 데이터(JSON)</a></div>
   </article>`;
 }
+
+// ── 잠정 수출 (산업통상부 매월 1일 보도자료, 20대 품목) — 관세청 HS 카드와 분류가 달라 따로 표시 ──
+function flashHTML(){
+  const f=M.exports_flash; if(!f||!f.rows) return "";
+  const ms=f.months, n=ms.length-1, mo=m=>+m.slice(5)+"월";
+  const total=f.rows.find(r=>r.name==="전체");
+  const rows=f.rows.filter(r=>r.name!=="전체").sort((a,b)=>b.vals[n][0]-a.vals[n][0]);
+  const pct=v=>`<span class="${v>0?"up":v<0?"dn":""}">${v>0?"+":""}${v.toFixed(1)}%</span>`;
+  const amt=v=>v.toLocaleString("ko-KR",{minimumFractionDigits:1,maximumFractionDigits:1});
+  const stale=f.status!=="ok"?` <span class="stale">업데이트 실패</span>`:"";
+  return `<div class="xf"><div class="xfh"><div><h3>${esc(ms[n].slice(0,4))}년 ${mo(ms[n])} 잠정 수출${stale}</h3>
+      <div class="mvs">산업통상부 매월 1일 발표(관세청 통관 잠정치) · 산업부 품목 분류라 아래 관세청 HS 4단위 카드와 숫자가 다를 수 있음 · 확정치는 매월 10일 전후 아래 카드에 반영</div></div>
+    ${total?`<div class="xft"><span class="l">전체</span><b>${amt(total.vals[n][0])}억$</b>${pct(total.vals[n][1])}<span class="l">전년비</span></div>`:""}</div>
+    <table class="xtb"><thead><tr><th>품목 <small>억 달러</small></th><th class="n">${mo(ms[n])}</th><th class="n">전년비</th><th class="n">${mo(ms[n-1])}</th></tr></thead><tbody>
+    ${rows.map((r,i)=>`<tr class="${i>=10?"more":""}"><td>${esc(r.name)}</td><td class="n"><b>${amt(r.vals[n][0])}</b></td><td class="n">${pct(r.vals[n][1])}</td><td class="n m">${amt(r.vals[n-1][0])}</td></tr>`).join("")}
+    </tbody></table>
+    <div class="xff"><button type="button" class="xmore" aria-expanded="false">나머지 ${rows.length-10}개 품목 보기</button><a href="${esc(f.source_url)}" target="_blank" rel="noopener">보도자료 원문</a></div></div>`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest(".xmore"); if(!b) return;
+  const t=b.closest(".xf").querySelector(".xtb"), on=!t.classList.contains("all");
+  t.classList.toggle("all",on); b.setAttribute("aria-expanded",on); b.textContent=on?"접기":`나머지 ${t.querySelectorAll("tr.more").length}개 품목 보기`; });
 
 // ── 경제지표 해석 ('지표 한눈에') — build.py(analysis.py)가 만든 manifest.macro_view를 그림 ──
 const mvItem=id=>(((M.macro_view||{}).items)||[]).find(r=>r.id===id);

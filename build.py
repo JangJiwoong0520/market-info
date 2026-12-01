@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 import analysis
-from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, sentiment, treasury, yahoo
+from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, motir, sentiment, treasury, yahoo
 from collectors.common import CollectorError, mask, parse_date, today_kst
 
 ROOT = Path(__file__).resolve().parent
@@ -483,6 +483,34 @@ def main() -> int:
                             "week_start": week_start.isoformat(), "week": week})
     cal = [e for e in events if e["date"] <= (today + timedelta(days=21)).isoformat()]
 
+    # 잠정 수출 (산업통상부 매월 1일 보도자료, 20대 품목) — 새 보도자료가 있을 때만 PDF를 받음
+    flash = None
+    fcfg = cfg.get("exports_flash") or {}
+    if fcfg.get("enabled"):
+        old_flash = read_json("exports_flash")
+        try:
+            new = motir.fetch(fcfg, old_flash)
+            if new:
+                hist = (old_flash or {}).get("history", {})
+                for i, mth in enumerate(new["months"]):        # 표의 올해 달들(잠정치, 다음 보도자료에서 정정될 수 있음)
+                    if i > 0:
+                        hist[mth] = {r["name"]: r["vals"][i] for r in new["rows"]}
+                flash = {"source": "산업통상부 수출입 동향 (관세청 통관 잠정치)", "source_url": new["url"],
+                         "title": new["title"], "article_id": new["article_id"], "as_of": new["month"],
+                         "unit": "억 달러", "months": new["months"], "rows": new["rows"],
+                         "updated_at": now_kst(), "status": "ok", "history": dict(sorted(hist.items()))}
+                write_json("exports_flash", flash)
+            else:
+                flash = old_flash
+        except Exception as e:  # noqa: BLE001
+            failed.append({"id": "exports_flash", "name": "잠정 수출(산업부)", "error": mask(str(e))[:200]})
+            log.warning("  ✗ 잠정 수출(산업부): %s", mask(str(e))[:200])
+            if old_flash:
+                old_flash.update({"status": "stale", "error": mask(str(e))[:200], "checked_at": now_kst()})
+                write_json("exports_flash", old_flash)
+                flash = old_flash
+    flash_info = {k: v for k, v in flash.items() if k != "history"} if flash else None
+
     # 경제지표 해석 ('지표 한눈에'): 규칙 기반 자동 분류 — 실패해도 나머지는 그대로
     macro_view = None
     try:
@@ -519,6 +547,7 @@ def main() -> int:
         "failed": failed,
         "calendar": cal,
         "macro_view": macro_view,
+        "exports_flash": flash_info,
         "calendar_week": {"start": week_start.isoformat(), "end": week_end.isoformat(), "events": week},
         "earnings": earn_info,
         "sources": cfg["sources"],

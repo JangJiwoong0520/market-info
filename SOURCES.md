@@ -94,7 +94,7 @@
 ## 더 빠른 출처로 교체 (2026-11-10)
 | 지표 | 이전 | 변경 | 이유 |
 |---|---|---|---|
-| 美국채 2·10·30년 | FRED DGS2·10·30 | 미 재무부 일일 금리 CSV (`daily-treasury-rates.csv/{연도}`, 열 "2 Yr"·"10 Yr"·"30 Yr") | FRED는 하루 늦음. 같은 날짜 값은 동일(11/5 4.84, 11/6 4.86 확인). 미국 정부 자료 |
+| 美국채 2·10·30년 | FRED DGS2·10·30 | 미 재무부 일일 금리 CSV — 2026-12 사이트 개편으로 주소 변경: `interest-rates/daily-treasury-rate-archives/par-yield-curve-rates-{연도}.csv`(2024년~) + `par-yield-curve-rates-1990-2023.csv`(열 이름 소문자), 열 "2 Yr"·"10 Yr"·"30 Yr" | FRED는 하루 늦음. 같은 날짜 값은 동일(11/5 4.84, 11/6 4.86 확인). 미국 정부 자료 |
 | 美 장단기 금리차 | FRED 금리로 계산 | 재무부 금리로 계산 | 위와 같음 |
 | WTI | FRED DCOILWTICO (EIA 현물) | Yahoo `CL=F` (NYMEX 선물 근월물) | EIA는 약 1주 지연. 같은 날 선물−현물 차이 2025년 이후 평균 −1.2달러 |
 

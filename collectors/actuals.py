@@ -131,7 +131,7 @@ def attach(events: list[dict], rules: dict, now: datetime) -> tuple[int, list[st
             if not rule or f.get("act"):
                 continue
             try:
-                v = compute(rule, d, now.strftime("%Y-%m-%d"))
+                v = compute(rule, d, now.astimezone(ET).strftime("%Y-%m-%d"))   # FRED는 미국 날짜 기준 '오늘'까지만 허용
             except Exception as e:  # noqa: BLE001 — 한 항목 실패는 건너뜀
                 errors.append(f"{f.get('key')}({rule['series']}): {e}")
                 continue

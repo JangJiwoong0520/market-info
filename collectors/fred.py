@@ -25,9 +25,10 @@ def fetch(ind: dict, start: date, end: date) -> list[list]:
     if "observations" not in data:
         raise CollectorError(f"FRED 오류: {data.get('error_message', data)}")
     monthly = ind.get("cycle") in ("M", "Q")   # 월간·분기는 YYYY-MM
+    scale = float(ind.get("scale", 1))         # 단위 맞춤 (예: 명 → 천건 0.001)
     out = []
     for o in data["observations"]:
         v = to_float(o["value"])
         if v is not None:
-            out.append([o["date"][:7] if monthly else o["date"], v])
+            out.append([o["date"][:7] if monthly else o["date"], v * scale])
     return out

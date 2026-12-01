@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+import analysis
 from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, sentiment, treasury, yahoo
 from collectors.common import CollectorError, mask, parse_date, today_kst
 
@@ -309,6 +310,8 @@ def attach_prev_consensus(events: list[dict], cfg: dict, inds: list[dict], objs:
     cons = cfg.get("calendar_consensus") or []
     for e in events:
         pid = e.pop("prev_id", None)
+        if pid:
+            e["ind"] = pid                             # 이 일정이 어떤 지표의 발표인지 (경제지표 해석의 '다음 발표'에 사용)
         ind, obj = by_id.get(pid), objs.get(pid) or {}
         if ind and obj.get("series"):
             k, v = obj["series"][-1]
@@ -480,6 +483,17 @@ def main() -> int:
                             "week_start": week_start.isoformat(), "week": week})
     cal = [e for e in events if e["date"] <= (today + timedelta(days=21)).isoformat()]
 
+    # 경제지표 해석 ('지표 한눈에'): 규칙 기반 자동 분류 — 실패해도 나머지는 그대로
+    macro_view = None
+    try:
+        macro_view = analysis.build(cfg, {i["id"]: i for i in inds}, objs, events, today)
+        if macro_view:
+            c = macro_view["counts"]
+            log.info("경제지표 해석: %d개 (금리↑ %d · 금리↓ %d · 중립 %d)", len(macro_view["items"]), c["up"], c["down"], c["flat"])
+    except Exception as e:  # noqa: BLE001
+        failed.append({"id": "macro_view", "name": "경제지표 해석", "error": mask(str(e))[:200]})
+        log.warning("  ✗ 경제지표 해석: %s", mask(str(e))[:200])
+
     # 실적발표 일정 (국내 KIND + 네이버 컨센서스, 미국 Nasdaq)
     earn_info = None
     if (cfg.get("earnings") or {}).get("enabled"):
@@ -504,6 +518,7 @@ def main() -> int:
         "updated_at": now_kst(),
         "failed": failed,
         "calendar": cal,
+        "macro_view": macro_view,
         "calendar_week": {"start": week_start.isoformat(), "end": week_end.isoformat(), "events": week},
         "earnings": earn_info,
         "sources": cfg["sources"],

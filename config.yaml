@@ -92,7 +92,14 @@ indicators:
   - { id: us_nfp,      name: 美 비농업 고용 (전월대비), source: fred, series: PAYEMS, units: chg, cycle: M, unit: 천명, kind: macro, decimals: 0 }
   - { id: us_unrate,   name: 美 실업률, source: fred, series: UNRATE, cycle: M, unit: "%", kind: macro, decimals: 1 }
   - { id: us_retail,   name: 美 소매판매 (전월비), source: fred, series: RSAFS, units: pch, cycle: M, unit: "%", kind: macro, decimals: 1 }
-  - { id: us_gdp,      name: 美 실질 GDP (전기비 연율), source: fred, series: A191RL1Q225SBEA, cycle: Q, unit: "%", kind: macro, decimals: 1, hidden: true }   # 일정 '이전' 값용
+  - { id: us_gdp,      name: 美 실질 GDP (전기비 연율), short: 실질 GDP, source: fred, series: A191RL1Q225SBEA, cycle: Q, unit: "%", kind: macro, decimals: 1 }
+  # 아래 6개: 2026-12-01 FRED 시리즈 페이지·실제 값으로 확인 (미시간대 심리는 미시간대 저작권 — 개인 참고용)
+  - { id: us_ahe,      name: 美 시간당 임금 (전년비), short: 시간당 임금, source: fred, series: CES0500000003, units: pc1, cycle: M, unit: "%", kind: macro, decimals: 1 }
+  - { id: us_claims,   name: 美 신규 실업수당 청구 (주간), short: 신규 실업수당 청구, source: fred, series: ICSA, scale: 0.001, unit: 천건, kind: macro, decimals: 0 }
+  - { id: us_jolts,    name: 美 구인건수 (JOLTS), short: 구인건수, source: fred, series: JTSJOL, scale: 0.001, cycle: M, unit: 백만건, kind: macro, decimals: 2 }
+  - { id: us_indpro,   name: 美 산업생산 (전년비), short: 산업생산, source: fred, series: INDPRO, units: pc1, cycle: M, unit: "%", kind: macro, decimals: 1 }
+  - { id: us_umcsent,  name: 美 미시간대 소비자심리, short: 미시간대 소비자심리, source: fred, series: UMCSENT, cycle: M, unit: pt, kind: macro, decimals: 1, public: true }
+  - { id: us_bei10,    name: 美 10년 기대인플레이션 (BEI), short: 10년 기대인플레이션, source: fred, series: T10YIE, unit: "%", kind: rate, decimals: 2 }
   - { id: kr_cpi,      name: 韓 소비자물가 (전년비), source: ecos, stat: 901Y009, item: "0", cycle: M, transform: yoy, unit: "%", kind: macro, decimals: 1 }
   - { id: br_ipca,     name: 브라질 IPCA (12개월 누적), source: bcb, sgs: 13522, cycle: M, unit: "%", kind: macro, decimals: 1 }
 
@@ -164,15 +171,22 @@ sections:
   - id: macro
     label: 경제지표
     eyebrow: MACRO
-    note: 월간 발표치
+    note: 최근 발표치 · 흐름 판단과 시장 영향(규칙 기반 자동 해석, 참고용)
     periods: ["1Y", "3Y", "5Y", "10Y", "20Y"]
     cards:
       - { title: 美 소비자물가 (전년비), main: us_cpi, lines: [us_cpi, us_core_cpi] }
       - { main: us_ppi }
       - { main: us_core_pce }
+      - { main: us_ahe }
       - { main: us_nfp, chart: bar }
       - { main: us_unrate }
+      - { main: us_claims }
+      - { main: us_jolts }
       - { main: us_retail, chart: bar }
+      - { main: us_gdp, chart: bar }
+      - { main: us_indpro }
+      - { main: us_umcsent }
+      - { main: us_bei10 }
       - { main: kr_cpi }
       - { main: br_ipca }
   - id: exports
@@ -266,3 +280,67 @@ calendar_actuals:
   "Prelim GDP q/q":              { series: A191RL1Q225SBEA, calc: level }
   "Final GDP q/q":               { series: A191RL1Q225SBEA, calc: level }
   "JOLTS Job Openings":          { series: JTSJOL,   calc: level, scale: 1000 }
+
+# ── 경제지표 해석 (지표 한눈에) ─────────────────────────────
+# 규칙으로 자동 분류한 참고용 해석. 결과는 manifest.json의 macro_view에 저장(일일 브리핑도 재사용 가능)
+#  type: 분류 규칙 (analysis.py) — inflation 물가 / wage 임금 / jobs 고용 증감 / unemployment 실업률 / claims 실업수당 청구
+#        openings 구인 / consumption 소비(전월비) / gdp 성장률 / growth 산업 등(전년비) / sentiment 심리 / expect 기대인플레 / curve 장단기 금리차
+#  event: 다음 발표 일정을 찾을 지표 id (주요 일정의 prev와 같은 것), target: 물가 목표(%)
+#  ff: 다음 발표 예상치로 보여줄 ForexFactory 항목(영문 제목), name: 칩에 쓸 짧은 이름(없으면 지표 이름에서 자동)
+#  dir: up = 금리↑ 요인 / down = 금리↓ 요인 / flat = 중립
+macro_view:
+  enabled: true
+  countries:
+    US: { flag: "美", cb: 연준, rates: "美 국채금리·달러", fx_up: ", 원/달러 상승(원화 약세) 요인", fx_dn: ", 원/달러 하락(원화 강세) 요인" }
+    KR: { flag: "韓", cb: 한국은행, rates: 국고채 금리, fx_up: "", fx_dn: "" }
+    BR: { flag: "브라질", cb: 브라질 중앙은행, rates: 브라질 국채금리, fx_up: ", 헤알 채권에 부담", fx_dn: ", 헤알 채권에 우호" }
+  items:
+    - { id: us_cpi,      name: 소비자물가, type: inflation, country: US, target: 2, event: us_cpi, ff: ["CPI m/m", "CPI y/y"], note: "2025년 10월 지수가 美 정부 셧다운으로 발표되지 않아 2026년 10월 전년비는 FRED에 없음" }
+    - { id: us_core_cpi, name: 근원 소비자물가, type: inflation, country: US, target: 2, event: us_cpi, ff: ["Core CPI m/m", "Core CPI y/y"], note: "2025년 10월 지수 미발표(셧다운)로 2026년 10월 전년비는 FRED에 없음" }
+    - { id: us_ppi,      type: inflation, country: US, event: us_ppi, ff: ["PPI m/m", "Core PPI m/m"] }
+    - { id: us_core_pce, type: inflation, country: US, target: 2, event: us_core_pce, ff: ["Core PCE Price Index m/m"] }
+    - { id: us_ahe,      type: wage, country: US, event: us_nfp, ff: ["Average Hourly Earnings m/m"] }
+    - { id: us_nfp,      type: jobs, country: US, event: us_nfp, ff: ["Non-Farm Employment Change"] }
+    - { id: us_unrate,   type: unemployment, country: US, event: us_nfp, ff: ["Unemployment Rate"] }
+    - { id: us_claims,   type: claims, country: US, schedule: 매주 목요일 22:30 }
+    - { id: us_jolts,    type: openings, country: US }
+    - { id: us_retail,   type: consumption, country: US, event: us_retail, ff: ["Retail Sales m/m", "Core Retail Sales m/m"] }
+    - { id: us_gdp,      type: gdp, country: US, event: us_gdp, ff: ["Advance GDP q/q", "Prelim GDP q/q", "Final GDP q/q"] }
+    - { id: us_indpro,   type: growth, country: US }
+    - { id: us_umcsent,  type: sentiment, country: US }
+    - { id: us_bei10,    type: expect, country: US }
+    - { id: us_t10y2y,   name: 장단기 금리차(10Y−2Y), type: curve, country: US }
+    - { id: kr_cpi,      type: inflation, country: KR, target: 2 }
+    - { id: br_ipca,     type: inflation, country: BR, target: 3 }
+  # 분류 이름 [금리↑ 요인, 금리↓ 요인, 중립]
+  labels:
+    inflation:    [물가 재가속, 물가 둔화, 물가 횡보]
+    wage:         [임금 가속, 임금 둔화, 임금 횡보]
+    jobs:         [고용 견조, 고용 둔화, 고용 완만]
+    unemployment: [고용 개선, 고용 약화, 고용 안정]
+    claims:       [고용 개선, 고용 약화, 고용 안정]
+    openings:     [고용 견조, 고용 둔화, 구인 유지]
+    consumption:  [소비 견조, 소비 둔화, 소비 완만]
+    gdp:          [경기 개선, 경기 둔화, 성장 유지]
+    growth:       [경기 개선, 경기 둔화, 경기 횡보]
+    sentiment:    [심리 개선, 심리 악화, 심리 횡보]
+    expect:       [기대인플레 상승, 기대인플레 하락, 기대인플레 안정]
+    curve:        ["스티프닝(차이 확대)", "플래트닝(차이 축소)", 금리차 유지]
+  # 시장 영향 설명 — {cb} 중앙은행, {rates} 금리, {fx_up}/{fx_dn} 환율 문구 (countries에서 채움)
+  texts:
+    inflation: ["{cb} 금리인하 기대 약화 → {rates} 상승 압력. 장기채·성장주에 부담{fx_up}.",
+                "{cb} 금리인하 기대 강화 → {rates} 하락 압력. 장기채·성장주에 우호{fx_dn}.",
+                "물가 흐름에 큰 변화 없음 → {cb} 금리 경로는 기존 전망 유지."]
+    labor:     ["경기 연착륙 기대(경기민감주 우호). 다만 {cb} 인하 기대 후퇴로 {rates} 상승 압력{fx_up}.",
+                "경기 둔화 우려 → {cb} 금리인하 기대 강화, {rates} 하락 압력. 채권 우호, 경기민감주 부담{fx_dn}.",
+                "고용 흐름에 큰 변화 없음 → 금리 영향 제한적."]
+    growth:    ["경기 확장 신호 → 실적 기대(경기민감주 우호), {cb} 인하 기대 후퇴로 {rates} 상승 압력.",
+                "경기 둔화 신호 → {cb} 금리인하 기대 강화, {rates} 하락 압력. 경기민감주 부담, 채권 우호.",
+                "경기 흐름에 큰 변화 없음 → 금리 영향 제한적."]
+    expect:    ["시장의 물가 전망 상승 → 장기금리 상승 압력, {cb} 매파(긴축) 경계.",
+                "시장의 물가 전망 하락 → 장기금리 하락 압력, {cb} 금리인하 여지 확대.",
+                "시장의 물가 전망 안정 → 장기금리 영향 제한적."]
+    curve:     ["장기금리가 상대적으로 더 오름 → 장기채 부담(재정·물가 우려 반영 가능).",
+                "장단기 차이 축소 → 경기 둔화 기대 반영 가능, 장기채 상대적 우호.",
+                "장단기 금리차 큰 변화 없음."]
+

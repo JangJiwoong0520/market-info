@@ -182,6 +182,28 @@ section{padding:26px 0 6px}
 .tip .r{display:flex;align-items:center;gap:6px}
 .tip .r i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .tip .r b{margin-left:auto;padding-left:12px}
+.mv{background:var(--panel);border:1px solid var(--bd);border-radius:10px;margin-bottom:12px}
+.mvh{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:flex-start;padding:12px 14px 9px;border-bottom:1px solid var(--bd2)}
+.mvh h3{margin:0;font-size:15px;font-weight:800}
+.mvs{font-size:11.5px;color:var(--mute);margin-top:2px}
+.mvc{display:flex;gap:6px;flex-wrap:wrap}
+.mvc span{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.mvc .up{color:var(--up)}.mvc .dn{color:var(--dn)}.mvc .fl{color:var(--sub)}
+.mvhead{margin:10px 14px 9px;font-size:13.5px;font-weight:700;line-height:1.5}
+.mvchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 13px}
+.mvchip{font:inherit;font-size:12.5px;color:var(--sub);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:4px 8px;cursor:pointer;text-align:left;line-height:1.35}
+.mvchip b{font-weight:700;margin-right:5px;color:var(--tx)}
+.mvchip.up b{color:var(--up)}.mvchip.down b{color:var(--dn)}
+.mvb{padding:10px 16px 6px;border-top:1px solid var(--bd2);font-size:12.5px;line-height:1.55;color:var(--sub)}
+.mvb>div+div{margin-top:5px}
+.mvl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--tx);font-weight:600}
+.mvtag{font-size:11.5px;font-weight:700;border:1px solid var(--bd);border-radius:4px;padding:1px 6px;color:var(--sub)}
+.mvtag.up{color:var(--up);border-color:var(--up)}.mvtag.down{color:var(--dn);border-color:var(--dn)}
+.mvi b,.mvx b{color:var(--tx);margin-right:4px}
+.mvfc{color:var(--tx)}
+.mvsp{color:var(--mute)}
+.mvn{color:var(--warn-tx);font-size:11.5px}
+.mvr{color:var(--mute);font-size:11.5px}.mvr b{color:var(--sub);font-weight:700}
 .cf{display:flex;justify-content:flex-end;padding:0 16px 10px;font-size:11.5px}
 .cf a{color:var(--mute);text-decoration:none}
 
@@ -286,7 +308,7 @@ function toggleLine(main,id){
 
 // ── 숫자·날짜 형식 ─────────────────────────────────
 function fmt(v,dec){ if(v==null||isNaN(v)) return "–"; return Number(v).toLocaleString("ko-KR",{minimumFractionDigits:dec,maximumFractionDigits:dec}); }
-function fmtVal(ind,v){ const u=ind.unit; const s=fmt(v,ind.decimals); if(u==="점") return s; return u==="%"?s+"%":u==="%p"?s+"%p":u==="억$"?s+"억$":u==="천명"?s+"천명":s; }
+function fmtVal(ind,v){ const u=ind.unit; const s=fmt(v,ind.decimals); if(u==="점") return s; return u==="%"?s+"%":u==="%p"?s+"%p":u==="억$"?s+"억$":u==="천명"?s+"천명":u==="천건"?s+"천건":u==="백만건"?s+"백만건":s; }
 function fmtDate(d){ if(!d) return "–"; if(d.length>10) return d.slice(5,10).replace("-",".")+" "+d.slice(11,16); return d.length===7? d.replace("-","."): d.slice(2).replace(/-/g,"."); }
 function dir(x){ return x==null?"flat": x>0?"up": x<0?"dn":"flat"; }
 function arrow(x){ return x>0?"▲":x<0?"▼":"–"; }
@@ -404,7 +426,7 @@ function sectionHTML(s){
   if(s.type==="earnings") return `<section id="${s.id}">${head}<div class="cal" id="earnBox"><div class="empty">실적발표 일정 불러오는 중…</div></div></section>`;
   if(s.type==="fav") return `<section id="${s.id}">${head}<div id="favBody"></div></section>`;
   const g3=(s.cards||[]).every(c=>!c.lines||c.lines.length<2)&&s.type!=="exports"&&s.id!=="macro";
-  return `<section id="${s.id}">${head}<div class="grid${g3?" g3":""}">${(s.cards||[]).map(c=>cardHTML(c,s)).join("")}</div></section>`;
+  return `<section id="${s.id}">${head}${s.id==="macro"?macroPanelHTML():""}<div class="grid${g3?" g3":""}">${(s.cards||[]).map(c=>cardHTML(c,s)).join("")}</div></section>`;
 }
 
 const LINE_COLORS=["--s1","--s2","--s3"];
@@ -454,8 +476,43 @@ function cardHTML(card,s,pre=""){
       <div class="val"><div class="big">${fmtVal(ind,sm.value)}</div><div class="cap">${cap}</div></div></div>
     ${mid}${lg}
     <div class="cv" id="${pre}cv-${card.main}"><div class="msg">차트 불러오는 중…</div></div>
+    ${s&&s.id==="macro"?mvBlock(card):""}
     <div class="cf"><a href="${DATA}${card.main}.json" target="_blank" rel="noopener">원본 데이터(JSON)</a></div>
   </article>`;
+}
+
+// ── 경제지표 해석 ('지표 한눈에') — build.py(analysis.py)가 만든 manifest.macro_view를 그림 ──
+const mvItem=id=>(((M.macro_view||{}).items)||[]).find(r=>r.id===id);
+function mvCardId(id){   // 이 지표가 들어 있는 카드 (CPI·근원 CPI는 같은 카드)
+  for(const s of (M.sections||[])) for(const c of (s.cards||[])) if(c.main===id||(c.lines||[]).includes(id)) return "c-"+c.main;
+  return "";
+}
+function macroPanelHTML(){
+  const mv=M.macro_view; if(!mv||!mv.items||!mv.items.length) return "";
+  const c=mv.counts;
+  return `<div class="mv"><div class="mvh"><div><h3>지표 한눈에</h3><div class="mvs">${esc(mv.note)}</div></div>
+    <div class="mvc"><span class="up">금리↑ 요인 ${c.up}</span><span class="dn">금리↓ 요인 ${c.down}</span><span class="fl">중립 ${c.flat}</span></div></div>
+    <p class="mvhead">${esc(mv.headline)}</p>
+    <div class="mvchips">${mv.items.map(r=>`<button type="button" class="mvchip ${r.dir}" data-goto="${mvCardId(r.id)}" title="${esc(r.full)} · ${esc(r.period)}"><b>${esc(r.flag)} ${esc(r.name)}</b>${esc(r.label)}</button>`).join("")}</div></div>`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest(".mvchip[data-goto]"); if(b&&b.dataset.goto) goTo(b.dataset.goto); });
+function mvBlock(card){
+  const r=mvItem(card.main), ind=M.indicators[card.main]; if(!r||!ind) return "";
+  const f=v=>v==null?"–":fmtVal(ind,v);
+  let st;
+  if(r.type==="claims"&&r.avg4!=null) st=`최근 4주 평균 ${f(r.avg4)} · 직전 4주 ${f(r.prev4)}`;
+  else if((r.type==="expect"||r.type==="curve")&&r.m1!=null) st=`1개월 전 ${f(r.m1)} → ${((r.value-r.m1)*100>=0?"+":"")}${((r.value-r.m1)*100).toFixed(0)}bp`;
+  else st=`이전 ${f(r.prev)} · 직전 3회 평균 ${f(r.avg3)}`;
+  if(r.target!=null) st+=` · 목표(${r.target}%) 대비 ${r.target_gap>=0?"+":""}${fmt(r.target_gap,ind.decimals)}%p`;
+  const n=r.next;
+  const md=d=>d.slice(5).replace("-",".");
+  const cons=n&&n.cons&&n.cons.length?n.cons.map(c=>`${c.name?esc(c.name)+" ":""}<b class="mvfc">${esc(c.fc)}</b>`).join(" · "):"";
+  const next=n?`<div class="mvx"><b>다음 발표</b> ${md(n.date)}${n.time?" "+esc(n.time):""}${cons?` · 예상 ${cons} <span class="mvsp">— ${esc(r.surprise||"")}</span>`:""}</div>`
+    :(r.schedule?`<div class="mvx"><b>발표</b> ${esc(r.schedule)}</div>`:"");
+  return `<div class="mvb"><div class="mvl"><span class="mvtag ${r.dir}">${esc(r.label)}</span><span class="mvst">${st}</span></div>
+    <div class="mvi"><b>시장 영향</b> ${esc(r.impact)}</div>${next}
+    ${r.note?`<div class="mvn">※ ${esc(r.note)}</div>`:""}
+    <div class="mvr">최근 ${r.recent.map(([l,v])=>`${esc(l)} <b>${fmt(v,ind.decimals)}</b>`).join(" · ")}</div></div>`;
 }
 
 // ── 즐겨찾기: 관심종목 표 (행을 누르면 차트 펼침, 꾹 눌러 끌면 순서 변경) ──

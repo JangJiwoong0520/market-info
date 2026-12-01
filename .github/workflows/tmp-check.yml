@@ -1,0 +1,47 @@
+name: 임시 점검 (확인 후 삭제)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests pdfplumber
+      - shell: bash {0}
+        run: |
+          cat > /tmp/x.py <<'PY'
+          import re, requests, io, html
+          S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0 (market-info personal dashboard)"
+          B = "https://www.motir.go.kr"
+          r = S.get(B + "/robots.txt", timeout=30); print("robots", r.status_code, r.text[:600])
+          found = []
+          for board in ["ATCL3f49a5a8c", "ATCL4fcf3d8c6", "ATCL03465409b"]:
+              r = S.get(f"{B}/kor/article/{board}", timeout=30)
+              t = r.text
+              title = re.search(r"<title>(.*?)</title>", t, re.S)
+              print("\n=== board", board, r.status_code, title.group(1).strip()[:80] if title else "")
+              for m in re.finditer(r'href="([^"]*?/kor/article/' + board + r'/(\d+)/view[^"]*)"[^>]*>(.*?)</a>', t, re.S):
+                  txt = re.sub(r"<[^>]+>|\s+", " ", m.group(3)).strip()
+                  print("  ", m.group(2), txt[:70])
+                  if "수출입" in txt and "동향" in txt: found.append((board, m.group(2), txt))
+              if not re.search(r"/view", t): print(t[:1500])
+          print("\nFOUND", found[:5])
+          for board, aid, txt in found[:1]:
+              r = S.get(f"{B}/kor/article/{board}/{aid}/view", timeout=30); t = r.text
+              links = re.findall(r'(/attach/down/[0-9a-f]+/[0-9a-f]+/[0-9a-f]+)', t)
+              names = re.findall(r'>([^<>]{3,80}\.(?:pdf|hwp|hwpx|xlsx|zip))<', t, re.I)
+              print("attach links", links[:8]); print("names", names[:8])
+              for a in dict.fromkeys(links):
+                  d = S.get(B + a, timeout=60)
+                  cd = d.headers.get("Content-Disposition", ""); ct = d.headers.get("Content-Type", "")
+                  print("\n--- attach", a, d.status_code, ct, len(d.content), cd[:150], d.content[:8])
+                  if d.content[:4] == b"%PDF":
+                      import pdfplumber
+                      with pdfplumber.open(io.BytesIO(d.content)) as pdf:
+                          print("pages", len(pdf.pages))
+                          for i, pg in enumerate(pdf.pages[:12]):
+                              tx = pg.extract_text() or ""
+                              if i < 2 or "반도체" in tx:
+                                  print(f"[page {i+1}]\n" + tx[:2500])
+          PY
+          python /tmp/x.py

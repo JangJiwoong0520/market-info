@@ -1,0 +1,27 @@
+name: 임시 점검 (확인 후 삭제)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - shell: bash {0}
+        run: |
+          python3 - <<'PY'
+          import json
+          from collectors.common import get
+          from collectors.earnings import BROWSER
+          H = dict(BROWSER, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/")
+          for d in ["2026-12-01", "2026-11-26"]:
+              j = get(f"https://api.nasdaq.com/api/calendar/economicevents?date={d}", headers=H, retries=1, timeout=30).json()
+              data = j.get("data") or {}
+              rows = data.get("rows") or []
+              print("===", d, "keys:", list(data.keys()), "rows:", len(rows))
+              if rows: print("columns:", list(rows[0].keys()))
+              for r in rows:
+                  if (r.get("country") or "").lower() in ("united states", "us", "usa") or "ISM" in json.dumps(r):
+                      print(json.dumps(r, ensure_ascii=False)[:300])
+          PY

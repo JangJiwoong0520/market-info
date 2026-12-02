@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import html as html_lib
 import logging
 import re
 from datetime import date, datetime, timedelta
@@ -129,11 +130,13 @@ def ism_values() -> dict[tuple[str, str], float]:
     """{(manufacturing|services, YYYY-MM): PMI} — 한 번 실행에 한 번만 받음."""
     global _ism
     if _ism is None:
-        html = get(ISM_NEWS, timeout=30, headers={"User-Agent": "Mozilla/5.0 (market-info personal dashboard)"}).text
+        raw = get(ISM_NEWS, timeout=30, headers={"User-Agent": "Mozilla/5.0 (market-info personal dashboard)"}).text
+        text = html_lib.unescape(raw)                       # 페이지에는 ®가 &reg; / &#174; 형태로 들어 있음
         _ism = {}
-        for kind, val, mon, yr in ISM_TITLE.findall(html):
+        for kind, val, mon, yr in ISM_TITLE.findall(text):
             if mon in MONTHS:
                 _ism.setdefault((kind.lower(), f"{yr}-{MONTHS[mon]:02d}"), float(val))
+        log.info("  · ISM 보도자료 목록: PMI 제목 %d개 (%s)", len(_ism), ", ".join(f"{k}{m}" for k, m in list(_ism)[:4]))
     return _ism
 
 

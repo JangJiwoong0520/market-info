@@ -13,7 +13,7 @@ jobs:
             python3 -c "
           import re,html
           t=open('/tmp/p.html',encoding='utf-8',errors='ignore').read()
-          for m in re.finditer(r'<a[^>]+href=\"([^\"]+)\"[^>]*>\s*(?:<[^>]+>\s*)*([^<]*PMI[^<]*)',t): print('-',html.unescape(m.group(2)).strip()[:150],'|',m.group(1)[:120])
-          print([html.unescape(x)[:140] for x in re.findall(r'<title>([^<]*PMI[^<]*)</title>',t)][:5])
+          print('PMI count', t.count('PMI'))
+          for m in list(re.finditer(r'.{0,300}PMI.{0,200}',t))[:6]: print('>>',html.unescape(re.sub(r'\\s+',' ',m.group(0)))[:500])
           "
           done

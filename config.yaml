@@ -281,7 +281,7 @@ calendar_actuals:
   "Prelim GDP q/q":              { series: A191RL1Q225SBEA, calc: level }
   "Final GDP q/q":               { series: A191RL1Q225SBEA, calc: level }
   "JOLTS Job Openings":          { series: JTSJOL,   calc: level, scale: 1000 }
-  # ISM PMI: FRED에 없고(2016년 중단), ISM 사이트는 로그인 필요, PR Newswire는 프로그램 접속에 내용을 주지 않음 → 자동 수집 안 함
+  # 여기 없는 항목(ISM PMI·미시간대 심리 등)과 FRED가 아직 안 올린 항목은 Nasdaq 경제지표 일정의 실제치로 채움 (collectors/actuals.py, 개인 참고용)
 
 # ── 잠정 수출 (산업통상부 매월 1일 '수출입 동향' 보도자료 PDF의 20대 품목 표) ──
 #  품목 분류가 관세청 HS 4단위 카드와 달라 별도 표로 보여줌. 확정치는 관세청 카드에 매월 10일 전후 반영

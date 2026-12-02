@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import html as html_lib
 import logging
 import re
 from datetime import date, datetime, timedelta
@@ -114,8 +115,61 @@ def compute(rule: dict, d: str, today: str) -> float | None:
     return None
 
 
-def attach(events: list[dict], rules: dict, now: datetime) -> tuple[int, list[str]]:
-    """발표 시각이 지난 일정의 ForexFactory 항목(ff)에 실제치(act)·비교(vs)를 붙인다."""
+# ── Nasdaq 경제지표 일정: FRED에 없거나(ISM PMI·미시간대 심리 등) FRED가 아직 안 올린 지표의 실제치 ──
+#   https://api.nasdaq.com/api/calendar/economicevents?date=YYYY-MM-DD  (실적발표 수집과 같은 접속 방식)
+#   열: gmt(실제로는 미 동부 시각 HH:MM), country, eventName, actual, consensus, previous
+#   ※ 2026-12-03 확인: date=D 로 부르면 미국 날짜 D-1 발표분이 나옴 → 발표일+1을 먼저, 없으면 발표일로
+NASDAQ_ECON = "https://api.nasdaq.com/api/calendar/economicevents?date={d}"
+_nq: dict[str, list[dict]] = {}
+STOP = {"m/m", "y/y", "q/q", "index", "the", "of", "change", "rate"}
+
+
+def _clean(v: str) -> str:
+    v = html_lib.unescape(v or "").replace("\xa0", " ").strip()
+    return "" if v in ("", "-") else v
+
+
+def _nq_rows(q: str) -> list[dict]:
+    if q not in _nq:
+        from .earnings import BROWSER                    # 실적발표(Nasdaq)와 같은 머리글
+        h = dict(BROWSER, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/")
+        j = get(NASDAQ_ECON.format(d=q), headers=h, retries=1, timeout=30).json()
+        rows = ((j.get("data") or {}).get("rows")) or []
+        _nq[q] = [{k: _clean(r.get(k)) for k in ("gmt", "eventName", "actual", "consensus", "previous")}
+                  for r in rows if (r.get("country") or "") == "United States"]
+    return _nq[q]
+
+
+def _norm(v: str) -> str:
+    return re.sub(r"[\s,%]", "", v or "").upper()
+
+
+def _tokens(s: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower().replace("non-manufacturing", "services")) if w not in STOP}
+
+
+def nasdaq_actual(f: dict, et_day: str, et_time: str) -> str | None:
+    """발표 시각이 같고 '이전' 값이 같은 줄(없으면 이름이 가장 비슷한 줄)의 실제치."""
+    d0 = date.fromisoformat(et_day)
+    for q in ((d0 + timedelta(days=1)).isoformat(), et_day):
+        rows = [r for r in _nq_rows(q) if r["gmt"] == et_time and r["actual"]]
+        if not rows:
+            continue
+        key = _tokens(f.get("key", ""))
+        score = lambda r: len(key & _tokens(r["eventName"])) / max(1, len(key))
+        same_prev = [r for r in rows if f.get("prev") and _norm(r["previous"]) == _norm(f["prev"])]
+        pool = same_prev or [r for r in rows if score(r) >= 0.5]
+        if pool:
+            best = max(pool, key=score)
+            if score(best) > 0 or len(pool) == 1:
+                log.info("  · 실제치 Nasdaq %s %s → '%s' %s (이전 %s)", et_day, f.get("key"), best["eventName"], best["actual"], best["previous"])
+                return best["actual"]
+    return None
+
+
+def attach(events: list[dict], rules: dict, now: datetime, nasdaq: bool = True) -> tuple[int, list[str]]:
+    """발표 시각이 지난 일정의 ForexFactory 항목(ff)에 실제치(act)·비교(vs)를 붙인다.
+    1) FRED로 계산(공식) → 2) 안 되면 Nasdaq 경제지표 일정의 실제치"""
     n, errors = 0, []
     for ev in events:
         if not ev.get("ff") or ev.get("country") != "US":
@@ -126,20 +180,32 @@ def attach(events: list[dict], rules: dict, now: datetime) -> tuple[int, list[st
         if datetime.strptime(f"{ev['date']} {t}", "%Y-%m-%d %H:%M").replace(tzinfo=KST) > now:
             continue
         d = et_date(ev["date"], t)
+        et_time = datetime.strptime(f"{ev['date']} {t}", "%Y-%m-%d %H:%M").replace(tzinfo=KST).astimezone(ET).strftime("%H:%M")
         for f in ev["ff"]:
+            if f.get("act"):
+                continue
             rule = rules.get(f.get("key", ""))
-            if not rule or f.get("act"):
+            v, src = None, ""
+            if rule:
+                src = f"FRED {rule.get('series')}"
+                try:
+                    v = compute(rule, d, now.astimezone(ET).strftime("%Y-%m-%d"))   # FRED는 미국 날짜 기준 '오늘'까지만 허용
+                except Exception as e:  # noqa: BLE001 — 한 항목 실패는 건너뜀
+                    errors.append(f"{f.get('key')}({src}): {e}")
+            if v is not None:
+                f["act"] = fmt_like(v, f.get("fc") or f.get("prev") or "")
+            elif nasdaq:
+                try:
+                    a = nasdaq_actual(f, d, et_time)
+                except Exception as e:  # noqa: BLE001
+                    errors.append(f"{f.get('key')}(Nasdaq): {e}")
+                    a = None
+                if not a:
+                    log.info("  · 실제치 아직 없음: %s %s", d, f.get("key"))
+                    continue
+                f["act"], src = a, "Nasdaq"
+            else:
                 continue
-            src = f"FRED {rule.get('series')}"
-            try:
-                v = compute(rule, d, now.astimezone(ET).strftime("%Y-%m-%d"))   # FRED는 미국 날짜 기준 '오늘'까지만 허용
-            except Exception as e:  # noqa: BLE001 — 한 항목 실패는 건너뜀
-                errors.append(f"{f.get('key')}({src}): {e}")
-                continue
-            if v is None:
-                log.info("  · 실제치 아직 없음: %s %s (%s)", d, f.get("key"), src)
-                continue
-            f["act"] = fmt_like(v, f.get("fc") or f.get("prev") or "")
             f["vs"] = compare(f["act"], f.get("fc", ""))
             f["act_src"] = src
             n += 1

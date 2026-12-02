@@ -468,7 +468,7 @@ def main() -> int:
     if rules:                                              # 발표된 美 지표의 실제치 (FRED에서 계산)
         try:
             n_act, act_err = actuals.attach(events, rules, now)
-            log.info("  ✓ 실제치 %d건 (FRED)", n_act)
+            log.info("  ✓ 실제치 %d건 (FRED·Nasdaq)", n_act)
             for e in act_err:
                 failed.append({"id": "actuals", "name": "일정 실제치", "error": mask(e)[:200]})
                 log.warning("  ✗ 실제치 %s", mask(e)[:200])

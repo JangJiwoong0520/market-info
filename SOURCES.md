@@ -139,8 +139,11 @@
   → 관세청 카드와 섞지 않고 별도 표로 표시. 확정치(관세청 API)는 매월 10일 전후
 - 공개 게시: 정부 보도자료(공공저작물). 출처 표시
 
-## ISM PMI 실제치 — 자동 수집 불가 (2026-12-02 확인)
-- FRED에는 ISM PMI 없음 (ISM이 2016년 제공 중단, NAPM 시리즈 없음)
-- ISM 공식 사이트 발표 페이지(ismworld.org …/ism-report-on-business/pmi/{월}/)는 로그인 화면으로 넘어감
-- PR Newswire의 ISM 보도자료 목록은 브라우저에는 보이지만 프로그램 접속에는 내용을 주지 않음
-  → 브라우저인 척하는 우회는 하지 않음. 일정표의 ISM 실제치는 비워 둠
+## 주요 일정 실제치 보충 — Nasdaq 경제지표 일정 (2026-12-03 확인)
+- FRED에 없는 지표(ISM PMI: ISM이 2016년 FRED 제공 중단, 미시간대 심리 등)와 FRED가 아직 안 올린 지표의 실제치
+- `https://api.nasdaq.com/api/calendar/economicevents?date=YYYY-MM-DD` (실적발표 수집과 같은 접속 방식)
+  열: gmt(실제로는 미 동부 시각), country, eventName, actual, consensus, previous
+- ⚠️ date=D로 부르면 미국 날짜 D-1 발표분이 나옴 (11/26 → 11/25 GDP·PCE·실업수당청구)
+- ForexFactory 항목과 맞추기: 같은 발표 시각 + 같은 '이전' 값 + 이름이 가장 비슷한 줄
+- ISM 공식 사이트는 로그인 필요, PR Newswire는 프로그램 접속에 수치를 주지 않아 사용하지 않음
+- 개인 참고용 결정(2026-11-10)에 따른 제3자 자료. 끄려면 build.py의 actuals.attach(…, nasdaq=False)

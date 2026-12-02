@@ -118,8 +118,7 @@ def fetch_anbima(ind: dict, days: int = 10) -> list[list]:
         if d.weekday() >= 5:                                  # 주말은 파일 없음
             continue
         try:                                                  # 공휴일·아직 안 나온 날은 404 → 건너뜀
-            text = get(ANBIMA.format(d=d.strftime("%y%m%d")), timeout=30, retries=1,
-                       headers={"User-Agent": "Mozilla/5.0"}).content.decode("latin-1")
+            text = get(ANBIMA.format(d=d.strftime("%y%m%d")), timeout=30, retries=1).content.decode("latin-1")
         except CollectorError:
             continue
         best = None

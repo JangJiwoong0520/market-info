@@ -799,7 +799,7 @@ function calendarHTML(){
     : (rows.some(r=>r.ff&&r.ff.length)
         ? `이전·예상 = ForexFactory 이번 주 일정(전월비 등, 발표 주간에만 제공) · 그 외 이전 = 이 페이지 수집 데이터(최근 발표치)`
         : `이전 = 가장 최근 발표치(이 페이지 수집 데이터) · 예상 = 시장 컨센서스${hasCons?"":"(아직 입력 없음)"}`)
-      + `<br>실제 = 발표 후 FRED(미국 지표)·ISM 보도자료(PMI)·이 페이지 데이터로 계산, 다음 업데이트 때 반영 · 예상보다 <span class="up">높으면 빨강</span>, <span class="dn">낮으면 파랑</span>`;
+      + `<br>실제 = 발표 후 FRED(미국 지표)·이 페이지 데이터로 계산 (ISM PMI 등 FRED에 없는 지표는 비어 있음), 다음 업데이트 때 반영 · 예상보다 <span class="up">높으면 빨강</span>, <span class="dn">낮으면 파랑</span>`;
   return html+`</tbody></table><div class="calnote${local?" loc":""}">${note}</div></div>`;
 }
 

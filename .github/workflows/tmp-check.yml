@@ -7,20 +7,13 @@ jobs:
       - shell: bash {0}
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
-          echo "=== robots"; curl -s -A "$UA" --max-time 30 -w "\nHTTP %{http_code}\n" https://www.ismworld.org/robots.txt | head -40
-          for u in "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/pmi/november/" \
-                   "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/services/november/" \
-                   "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/"; do
+          echo "=== robots"; curl -s -A "$UA" --max-time 30 https://www.prnewswire.com/robots.txt | grep -iE "user-agent: \*|disallow|allow" | head -25
+          for u in "https://www.prnewswire.com/news/institute-for-supply-management/" "https://www.prnewswire.com/rss/news-releases-list.rss"; do
             echo "=== $u"; curl -s -L -A "$UA" --max-time 30 -o /tmp/p.html -w "HTTP %{http_code} %{size_download}B %{url_effective}\n" "$u"
-            python3 - <<'PY'
+            python3 -c "
           import re,html
           t=open('/tmp/p.html',encoding='utf-8',errors='ignore').read()
-          tx=html.unescape(re.sub(r'\s+',' ',re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',t,flags=re.S)))
-          print('title:', (re.search(r'<title>(.*?)</title>',t,re.S) or [None,''])[1][:100])
-          for m in re.finditer(r'.{0,160}(PMI®? registered|PMI® at|registered \d\d\.\d percent|Manufacturing PMI®|Services PMI®).{0,160}',tx): print('-',m.group(0)[:320]); break
-          for m in re.finditer(r'.{0,200}(copyright|reproduc|permission|terms of use).{0,200}',tx,re.I): print('*',m.group(0)[:400])
-          PY
+          for m in re.finditer(r'<a[^>]+href=\"([^\"]+)\"[^>]*>\s*(?:<[^>]+>\s*)*([^<]*PMI[^<]*)',t): print('-',html.unescape(m.group(2)).strip()[:150],'|',m.group(1)[:120])
+          print([html.unescape(x)[:140] for x in re.findall(r'<title>([^<]*PMI[^<]*)</title>',t)][:5])
+          "
           done
-          echo "=== terms"; curl -s -L -A "$UA" --max-time 30 "https://www.ismworld.org/footer/terms-of-use/" -o /tmp/t.html -w "HTTP %{http_code}\n"; python3 -c "
-          import re,html;t=open('/tmp/t.html',encoding='utf-8',errors='ignore').read();tx=html.unescape(re.sub(r'\s+',' ',re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',t,flags=re.S)))
-          [print('*',m.group(0)[:500]) for m in re.finditer(r'.{0,250}(Report On Business|reproduc|redistribut|commercial).{0,250}',tx,re.I)][:6]"

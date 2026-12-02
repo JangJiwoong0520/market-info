@@ -28,14 +28,16 @@ def _num(s: str) -> float:
     return float(s.replace(",", "").replace("△", "-"))
 
 
-def latest_article(board: str) -> tuple[str, str, str] | None:
-    """게시판 첫 페이지에서 가장 최근 'YYYY년 M월 수출입 동향' → (글 번호, 제목, 대상 월 YYYY-MM)."""
-    html = get(f"{BASE}/kor/article/{board}", timeout=30).text
-    for m in re.finditer(r'/kor/article/' + board + r'/(\d+)/view[^"]*"[^>]*>(.*?)</a>', html, re.S):
-        title = re.sub(r"<[^>]+>|\s+", " ", m.group(2)).strip()
-        t = TITLE.search(title)
-        if t and "10일" not in title and "20일" not in title:
-            return m.group(1), title, f"{t.group(1)}-{int(t.group(2)):02d}"
+def latest_article(board: str, pages: int = 3) -> tuple[str, str, str] | None:
+    """게시판 1~3페이지에서 가장 최근 'YYYY년 M월 수출입 동향' → (글 번호, 제목, 대상 월 YYYY-MM).
+    매월 1일 글이 며칠 지나면 새 글에 밀려 2페이지 이후로 넘어감 (2026-12-03)."""
+    for page in range(1, pages + 1):
+        html = get(f"{BASE}/kor/article/{board}", params={"pageIndex": page}, timeout=30).text
+        for m in re.finditer(r'/kor/article/' + board + r'/(\d+)/view[^"]*"[^>]*>(.*?)</a>', html, re.S):
+            title = re.sub(r"<[^>]+>|\s+", " ", m.group(2)).strip()
+            t = TITLE.search(title)
+            if t and "10일" not in title and "20일" not in title:
+                return m.group(1), title, f"{t.group(1)}-{int(t.group(2)):02d}"
     return None
 
 
@@ -72,9 +74,12 @@ def fetch(cfg: dict, old: dict | None) -> dict | None:
     board = cfg.get("board", "ATCL3f49a5a8c")
     art = latest_article(board)
     if not art:
+        if old and old.get("article_id"):                # 이미 받은 자료가 있으면 실패가 아님 (새 글에 밀려 안 보일 뿐)
+            log.info("  · 산업부 수출입 동향: 게시판 앞쪽에 없음 — 지난번 자료(%s) 유지", old.get("as_of"))
+            return None
         raise CollectorError("게시판에서 '수출입 동향' 보도자료를 찾지 못함")
     aid, title, month = art
-    if old and old.get("article_id") == aid and old.get("status") == "ok":
+    if old and old.get("article_id") == aid:
         log.info("  · 산업부 수출입 동향: 새 보도자료 없음 (%s)", title)
         return None
     import pdfplumber                                 # requirements.txt

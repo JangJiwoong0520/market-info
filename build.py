@@ -500,8 +500,12 @@ def main() -> int:
                          "unit": "억 달러", "months": new["months"], "rows": new["rows"],
                          "updated_at": now_kst(), "status": "ok", "history": dict(sorted(hist.items()))}
                 write_json("exports_flash", flash)
-            else:
+            else:                                          # 새 보도자료 없음 → 지난 자료 그대로(정상)
                 flash = old_flash
+                if flash and flash.get("status") != "ok":
+                    flash["status"] = "ok"
+                    flash.pop("error", None)
+                    write_json("exports_flash", flash)
         except Exception as e:  # noqa: BLE001
             failed.append({"id": "exports_flash", "name": "잠정 수출(산업부)", "error": mask(str(e))[:200]})
             log.warning("  ✗ 잠정 수출(산업부): %s", mask(str(e))[:200])

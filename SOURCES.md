@@ -139,3 +139,11 @@
   → 관세청 카드와 섞지 않고 별도 표로 표시. 확정치(관세청 API)는 매월 10일 전후
 - 공개 게시: 정부 보도자료(공공저작물). 출처 표시
 
+## ISM PMI 실제치 — PR Newswire 보도자료 제목 (2026-12-02 확인)
+- FRED에는 ISM PMI 없음 (ISM이 2016년 제공 중단, NAPM 시리즈 없음)
+- ISM 공식 사이트 발표 페이지(ismworld.org …/ism-report-on-business/pmi/{월}/)는 GitHub 서버에서 로그인 화면으로 넘어감 → 자동 수집 불가
+- 대신 ISM이 PR Newswire에 올리는 보도자료 목록 https://www.prnewswire.com/news/institute-for-supply-management/
+  제목 "Manufacturing PMI® at 55.4%; November 2026 ISM® Manufacturing PMI® Report"에서 수치만 읽음 (robots.txt 허용)
+- 발표일의 직전 달 보고서 값을 실제치로 사용 (12/1 발표 = 11월). 공개 게시: ⚠️ ISM 저작 자료 — 개인 참고용 결정에 따라 헤드라인 수치만 사용,
+  끄려면 config.yaml calendar_actuals의 ISM 두 줄 삭제
+

@@ -114,6 +114,38 @@ def compute(rule: dict, d: str, today: str) -> float | None:
     return None
 
 
+# ── ISM PMI: FRED에 없음(ISM이 2016년 제공 중단) → ISM이 PR Newswire에 올리는 보도자료 제목에서 읽음 ──
+#   https://www.prnewswire.com/news/institute-for-supply-management/  (robots.txt 허용, 2026-12-02 확인)
+#   제목 예: "Manufacturing PMI® at 55.4%; November 2026 ISM® Manufacturing PMI® Report"
+#   ISM 공식 사이트 발표 페이지는 로그인 화면으로 넘어가 자동으로 읽을 수 없음
+ISM_NEWS = "https://www.prnewswire.com/news/institute-for-supply-management/"
+ISM_TITLE = re.compile(r"(Manufacturing|Services) PMI®? at (\d+(?:\.\d+)?)%;\s*([A-Z][a-z]+) (\d{4}) ISM")
+MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August",
+                                      "September", "October", "November", "December"], 1)}
+_ism: dict[tuple[str, str], float] | None = None
+
+
+def ism_values() -> dict[tuple[str, str], float]:
+    """{(manufacturing|services, YYYY-MM): PMI} — 한 번 실행에 한 번만 받음."""
+    global _ism
+    if _ism is None:
+        html = get(ISM_NEWS, timeout=30, headers={"User-Agent": "Mozilla/5.0 (market-info personal dashboard)"}).text
+        _ism = {}
+        for kind, val, mon, yr in ISM_TITLE.findall(html):
+            if mon in MONTHS:
+                _ism.setdefault((kind.lower(), f"{yr}-{MONTHS[mon]:02d}"), float(val))
+    return _ism
+
+
+def compute_ism(rule: dict, d: str) -> float | None:
+    """발표일 d(미 동부)의 직전 달 보고서 값 (12/1 발표 = 11월 보고서). 아직 안 올라왔으면 None."""
+    y, m = int(d[:4]), int(d[5:7])
+    ref = f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
+    v = ism_values().get((rule["ism"], ref))
+    log.info("  · 실제치 ISM %s %s월 보고서: %s", rule["ism"], ref, v if v is not None else "아직 없음")
+    return v
+
+
 def attach(events: list[dict], rules: dict, now: datetime) -> tuple[int, list[str]]:
     """발표 시각이 지난 일정의 ForexFactory 항목(ff)에 실제치(act)·비교(vs)를 붙인다."""
     n, errors = 0, []
@@ -130,16 +162,20 @@ def attach(events: list[dict], rules: dict, now: datetime) -> tuple[int, list[st
             rule = rules.get(f.get("key", ""))
             if not rule or f.get("act"):
                 continue
+            src = f"ISM(PR Newswire)" if rule.get("ism") else f"FRED {rule.get('series')}"
             try:
-                v = compute(rule, d, now.astimezone(ET).strftime("%Y-%m-%d"))   # FRED는 미국 날짜 기준 '오늘'까지만 허용
+                if rule.get("ism"):
+                    v = compute_ism(rule, d)
+                else:
+                    v = compute(rule, d, now.astimezone(ET).strftime("%Y-%m-%d"))   # FRED는 미국 날짜 기준 '오늘'까지만 허용
             except Exception as e:  # noqa: BLE001 — 한 항목 실패는 건너뜀
-                errors.append(f"{f.get('key')}({rule['series']}): {e}")
+                errors.append(f"{f.get('key')}({src}): {e}")
                 continue
             if v is None:
-                log.info("  · 실제치 아직 없음: %s %s (FRED %s)", d, f.get("key"), rule["series"])
+                log.info("  · 실제치 아직 없음: %s %s (%s)", d, f.get("key"), src)
                 continue
             f["act"] = fmt_like(v, f.get("fc") or f.get("prev") or "")
             f["vs"] = compare(f["act"], f.get("fc", ""))
-            f["act_src"] = f"FRED {rule['series']}"
+            f["act_src"] = src
             n += 1
     return n, errors

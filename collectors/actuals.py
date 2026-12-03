@@ -25,6 +25,7 @@ log = logging.getLogger("market-info")
 BASE = "https://api.stlouisfed.org/fred/series/observations"
 VINTAGES = "https://api.stlouisfed.org/fred/series/vintagedates"
 ET, KST = ZoneInfo("America/New_York"), ZoneInfo("Asia/Seoul")
+FRED_TZ = ZoneInfo("America/Chicago")   # FRED(세인트루이스 연준)의 '오늘'은 미 중부 날짜 — 동부보다 1시간 늦게 바뀜
 MULT = {"": 1, "%": 1, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 NUM = re.compile(r"(-?\d+(?:\.\d+)?)\s*([KMBT%]?)")
 
@@ -189,7 +190,7 @@ def attach(events: list[dict], rules: dict, now: datetime, nasdaq: bool = True) 
             if rule:
                 src = f"FRED {rule.get('series')}"
                 try:
-                    v = compute(rule, d, now.astimezone(ET).strftime("%Y-%m-%d"))   # FRED는 미국 날짜 기준 '오늘'까지만 허용
+                    v = compute(rule, d, now.astimezone(FRED_TZ).strftime("%Y-%m-%d"))   # FRED는 미 중부 날짜 기준 '오늘'까지만 허용 (한국 14~15시엔 동부와 날짜가 다름, 2026-12-03)
                 except Exception as e:  # noqa: BLE001 — 한 항목 실패는 건너뜀
                     errors.append(f"{f.get('key')}({src}): {e}")
             if v is not None:

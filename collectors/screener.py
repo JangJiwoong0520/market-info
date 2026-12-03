@@ -187,6 +187,11 @@ def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
         res = list(ex.map(lambda s: _safe(fetch_one, s), uni))
     ok = [r for r in res if r and len(r["rows"]) >= 61]
     fail = len(uni) - len(ok)
+    # 거래정지 종목(최근 3거래일 거래량 0) 제외 — 가격이 멈춰 있어 '52주 신고가' 등으로 잘못 잡힘 (2026-12-03 금양·STX)
+    halted = [x["name"] for x in ok if not any(r["v"] for r in x["rows"][-3:])]
+    if halted:
+        log.info("  · 거래정지로 제외: %s", ", ".join(halted))
+    ok = [x for x in ok if any(r["v"] for r in x["rows"][-3:])]
     if len(ok) < len(uni) * 0.5:
         raise CollectorError(f"종목 자료를 절반 이상 못 받음 ({fail}/{len(uni)})")
     today = max(x["rows"][-1]["d"] for x in ok)

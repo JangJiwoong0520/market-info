@@ -830,8 +830,8 @@ function renderSectors(){
   const m=SECD[SX.mk], bench=m.rows.find(r=>r.bench)||m.rows[0], bv=bench.ret[SX.per];
   const val=r=>{ const v=r.ret[SX.per]; return v==null?null:(SX.rel&&!r.bench?v-bv:v); };
   const rows=m.rows.filter(r=>!r.bench).sort((a,b)=>(val(b)??-1e9)-(val(a)??-1e9));
-  const mx=Math.max(1,...[bench,...rows].map(r=>Math.abs(val(r)||0)));
-  const bar=v=>{ if(v==null) return ""; const w=Math.abs(v)/mx*50; return `<i class="${v>=0?"pos":"neg"}" style="${v>=0?`left:50%`:`right:50%`};width:${w.toFixed(1)}%"></i>`; };
+  const mx=Math.max(1,...(SX.rel?rows:[bench,...rows]).map(r=>Math.abs(val(r)||0)));   // 기준 대비일 때는 섹터끼리 막대 비교
+  const bar=v=>{ if(v==null) return ""; const w=Math.min(50,Math.abs(v)/mx*50); return `<i class="${v>=0?"pos":"neg"}" style="${v>=0?`left:50%`:`right:50%`};width:${w.toFixed(1)}%"></i>`; };
   const row=(r,isB)=>{ const v=isB?bv:val(r), open=SX.open===r.code;
     return `<button type="button" class="sxr${isB?" bench":""}${open?" open":""}" data-code="${esc(r.code)}" aria-expanded="${open}">
       <span class="sxn"><b>${esc(r.name)}</b><small>${esc(r.code)}${isB?" · 기준":""}</small></span>

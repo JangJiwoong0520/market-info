@@ -147,3 +147,18 @@
 - ForexFactory 항목과 맞추기: 같은 발표 시각 + 같은 '이전' 값 + 이름이 가장 비슷한 줄
 - ISM 공식 사이트는 로그인 필요, PR Newswire는 프로그램 접속에 수치를 주지 않아 사용하지 않음
 - 개인 참고용 결정(2026-11-10)에 따른 제3자 자료. 끄려면 build.py의 actuals.attach(…, nasdaq=False)
+
+## 기업·섹터 화면 (2026-12-03 확인, 개인 참고용 제3자 자료)
+### 섹터 강세 — 섹터 ETF
+- 가격: Yahoo Finance(yfinance) 일별 5년, 수익률은 수정주가(Adj Close, 배당 반영). 한국 ETF는 `코드.KS`
+- 미국: SPDR 섹터 ETF(XLK·XLC·XLY·XLP·XLE·XLF·XLV·XLI·XLB·XLRE·XLU) + VanEck 반도체 SMH, 기준 SPY
+- 한국: KODEX·TIGER·SOL·PLUS 섹터 ETF 24개, 기준 KODEX 200 — 코드·이름은 네이버 금융 종목 정보로 확인
+- 구성 상위 종목: 미국 = yfinance `funds_data.top_holdings`, 한국 = 네이버 금융 `/api/stock/{코드}/etfAnalysis`의 etfTop10MajorConstituentAssets
+### 국내주식 스크리너 — 네이버 금융 모바일 API
+- 시가총액 순위 `/api/stocks/marketValue/all?page=&pageSize=100` (보통주만: ETF·ETN·우선주·스팩 제외), 업종 이름 `/api/stocks/industry`
+- 종목별: 일별 시세 `/price?pageSize=60&page=1,2`(한 번에 최대 60일, 80은 HTTP 400), 투자자별 순매매 `/trend?pageSize=10`,
+  목표주가 평균·업종 `/integration`(consensusInfo.priceTargetMean), 올해 영업이익 컨센서스 `/finance/annual`
+- 500종목 × 5요청 ≈ 70초. 하루 두 번(아침·오후 첫 실행, config screener.min_hours)만 받음
+- 컨센서스 상향: 목표가·이익 추정치가 바뀐 날만 `screener_history.json`에 쌓아 최대 31일 전과 비교 (2026-12-03부터 기록)
+- KRX(pykrx)는 이제 KRX 계정 로그인이 필요해 사용하지 않음
+

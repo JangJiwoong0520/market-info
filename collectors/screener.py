@@ -194,7 +194,7 @@ def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
     charts = {}
     for r in [r for r in rows if r["score"] >= 2][:80]:
         x = next(x for x in ok if x["code"] == r["c"])
-        q = x["rows"][-80:]                               # 이평60 계산 여유분 포함 최근 80일
+        q = x["rows"][-120:]                              # 60일 차트 + 60일 이평 계산분
         charts[r["c"]] = {"d": [z["d"] for z in q], "c": [z["c"] for z in q], "v": [z["v"] for z in q]}
     log.info("  ✓ 스크리너 %d종목 (실패 %d) · 기준일 %s · 조건 2개↑ %d종목", len(rows), fail, today,
              sum(1 for r in rows if r["score"] >= 2))

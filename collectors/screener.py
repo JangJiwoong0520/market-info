@@ -10,6 +10,7 @@
 조건(설정 config.yaml screener):
   외국인 N일 연속 순매수 / 기관 N일 연속 / 컨센서스 상향(목표가 또는 올해 영업이익 추정치가 최대 31일 전 기록보다 높음)
   이평 정배열(5>10>20>60일) / 정배열 전환 N일 이내 / 거래량 N배(당일 ÷ 직전 10거래일 평균)
+  52주 신고가(마지막 거래일 고가가 52주 최고가에 닿음 — 네이버 totalInfos highPriceOf52Weeks)
 """
 from __future__ import annotations
 
@@ -85,14 +86,15 @@ def fetch_one(s: dict) -> dict:
     except Exception:  # noqa: BLE001 — 컨센서스 없는 종목 많음
         op = None
     rows = {r["localTradedAt"][:10]: {"d": r["localTradedAt"][:10], "c": _num(r.get("closePrice")), "v": _num(r.get("accumulatedTradingVolume")),
-                                      "ch": _num(r.get("fluctuationsRatio"))} for r in price if r.get("localTradedAt")}
+                                      "ch": _num(r.get("fluctuationsRatio")), "h": _num(r.get("highPrice"))} for r in price if r.get("localTradedAt")}
     rows = sorted(rows.values(), key=lambda r: r["d"])
     rows = [r for r in rows if r["c"]]
     inv = [{"d": r["bizdate"], "f": _num(r.get("foreignerPureBuyQuant")) or 0, "o": _num(r.get("organPureBuyQuant")) or 0,
             "c": _num(r.get("closePrice")) or 0} for r in trend or []]           # 최근 것부터
     cons = integ.get("consensusInfo") or {}
+    info = {t.get("code"): t.get("value") for t in integ.get("totalInfos") or []}
     return {**s, "rows": rows, "inv": inv, "target": _num(cons.get("priceTargetMean")), "op": op,
-            "ind_code": str(integ.get("industryCode") or "")}
+            "ind_code": str(integ.get("industryCode") or ""), "hi52": _num(info.get("highPriceOf52Weeks"))}
 
 
 def _ma(c: list[float], n: int, end: int) -> float | None:
@@ -134,6 +136,8 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
     base = next((h for h in older if h[0] >= cut), None) or (older[-1] if older else None)
     tgc = round((x["target"] / base[1] - 1) * 100, 2) if base and base[1] and x["target"] else None
     opc = round((x["op"] / base[2] - 1) * 100, 1) if base and base[2] and x["op"] and base[2] > 0 else None
+    highs = [r.get("h") or r["c"] for r in x["rows"]]
+    hi52 = max([v for v in (x.get("hi52"), max(highs) if highs else None) if v] or [0]) or None
     n = cfg.get("streak_days", 5)
     flags = {
         "fo": fs >= n and os_ >= n,                                   # 외국인·기관 동시 N일 연속
@@ -143,6 +147,8 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
         "al": align_days > 0,
         "an": 0 < align_days <= cfg.get("align_new_days", 5),
         "vx": vr is not None and vr >= cfg.get("volume_mult", 2),
+        # 52주 신고가: 마지막 거래일 고가가 52주 최고가(네이버, 당일 포함)에 닿음
+        "nh": bool(hi52 and (x["rows"][-1].get("h") or c[-1]) >= hi52 * 0.999),
     }
     return {"c": x["code"], "n": x["name"], "m": x["mkt"], "cap": x["cap"], "px": c[-1], "ch": x["rows"][-1]["ch"],
             "d": x["rows"][-1]["d"], "fs": fs, "os": os_, "f5": f5, "o5": o5,
@@ -150,7 +156,8 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
             "up": round((x["target"] / c[-1] - 1) * 100, 1) if x["target"] and c[-1] else None,
             "al": align_days, "d20": round((c[-1] / ma20 - 1) * 100, 1) if ma20 else None, "vr": vr,
             "r5": ret(5), "r20": ret(20), "r60": ret(60), "k": flags,
-            "score": sum(flags[k] for k in ("f", "o", "cu", "al", "vx"))}
+            "hi52": hi52, "h52": round((c[-1] / hi52 - 1) * 100, 1) if hi52 else None,   # 52주 최고가 대비
+            "score": sum(flags[k] for k in ("f", "o", "cu", "al", "vx", "nh"))}
 
 
 def update_history(hist: dict, code: str, today: str, target, op, keep_days: int = 45) -> list[list]:

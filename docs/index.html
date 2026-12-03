@@ -71,6 +71,12 @@ button{-webkit-tap-highlight-color:transparent}
 .hd .rt{margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0}
 .pill{font:inherit;font-size:13px;font-weight:600;color:var(--sub);background:var(--panel);border:0;border-radius:999px;padding:7px 12px;cursor:pointer;text-decoration:none;box-shadow:var(--shadow)}
 
+/* 화면 전환: 매크로 / 기업·섹터 */
+.vsw .wrap{padding-top:2px;padding-bottom:10px}
+.vseg{display:flex;gap:2px;background:var(--seg);border-radius:14px;padding:4px;max-width:440px}
+.vseg button{flex:1;font:inherit;font-size:15px;font-weight:700;color:var(--mute);background:none;border:0;border-radius:11px;padding:9px 0;cursor:pointer}
+.vseg button.on{background:var(--seg-on);color:var(--seg-ontx);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+section[hidden]{display:none}
 /* 요약 띠: 카드형, 가로로 넘겨 보기 */
 .tk{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;padding:6px 0 14px}
 .tk::-webkit-scrollbar{display:none}
@@ -282,6 +288,62 @@ section{padding:22px 0 4px}
 footer{margin:24px 0 0;padding:20px 0 48px;color:var(--mute);font-size:13px;line-height:1.75}
 footer a{color:var(--mute)}
 footer .disc{margin-top:10px;color:var(--sub);font-weight:700}
+/* 기업·섹터: 섹터 강세 */
+.sx,.sc{background:var(--panel);border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+.sxc{display:flex;flex-wrap:wrap;gap:8px;margin:0 14px 8px}
+.sxc .per{margin-left:0}
+.sxsrc{margin:2px 16px 8px;font-size:12px;color:var(--mute)}
+.sxlist{padding:0 6px 6px}
+.sxr{display:grid;grid-template-columns:minmax(0,7.5em) 1fr 64px;align-items:center;gap:10px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-radius:12px;padding:9px 10px;cursor:pointer}
+.sxr.bench{background:var(--panel2)}
+.sxr.open{background:var(--panel2)}
+.sxn b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sxn small{display:block;font-size:12px;color:var(--mute)}
+.sxb{position:relative;height:14px}
+.sxb em{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--bd)}
+.sxb i{position:absolute;top:0;bottom:0;border-radius:4px}
+.sxb i.pos{background:var(--up)}.sxb i.neg{background:var(--dn)}
+.sxv{text-align:right;font-weight:800;font-size:15px;white-space:nowrap}
+.sxd{margin:4px 4px 10px;padding:12px;background:var(--panel2);border-radius:14px}
+.sxg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sxg div,.scg div{background:var(--panel);border-radius:10px;padding:7px 9px;min-width:0}
+.sxg .l,.scg .l{display:block;font-size:12px;color:var(--mute)}
+.sxg .v,.scg .v{display:block;font-size:14px;font-weight:700;white-space:nowrap}
+.sxg .l2{display:block;font-size:12px;color:var(--mute)}
+.sxd .per,.scd .per{margin:10px 0 0}
+.sxcv,.sccv{margin:8px 0 2px;height:190px}
+.sxd .lg,.scd .lg{padding:6px 0 0}
+.sxh{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px;color:var(--sub)}
+.sxh b{width:100%;color:var(--tx);font-size:13px}
+.sxh span{background:var(--panel);border-radius:8px;padding:3px 8px}
+.sxh small{color:var(--mute)}
+.sxprice{margin-top:8px;font-size:12px;color:var(--mute)}.sxprice a{color:var(--mute)}
+@media (max-width:420px){.sxr{grid-template-columns:minmax(0,6.2em) 1fr 58px;gap:8px;padding:8px}.sxv{font-size:14px}}
+/* 기업·섹터: 스크리너 */
+.scf{padding:14px 14px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;font-weight:600;color:var(--sub);background:var(--panel2);border:1px solid transparent;border-radius:999px;padding:6px 11px;cursor:pointer}
+.chip.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
+.scrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.scrow .per{margin-left:0}
+.scs{font:inherit;font-size:13px;font-weight:700;color:var(--tx);background:var(--seg);border:0;border-radius:12px;padding:8px 10px}
+.scsum{margin:4px 16px 8px;font-size:13px;color:var(--mute)}.scsum b{color:var(--tx);font-size:15px}
+.sclist{padding:0 6px 6px}
+.scgh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:10px 8px 2px;padding-bottom:4px;border-bottom:1px solid var(--bd2);font-size:13px;color:var(--mute)}
+.scgh b{font-size:14px;color:var(--tx)}
+.scr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-radius:12px;padding:10px;cursor:pointer}
+.scr.open{background:var(--panel2)}
+.scn b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scn small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scp{text-align:right;white-space:nowrap}.scp b{display:block;font-size:15px}.scp span{font-size:13px;font-weight:700}
+.scb{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.bd{font-size:12px;font-weight:700;color:var(--acc);background:color-mix(in srgb,var(--acc) 11%,transparent);border-radius:6px;padding:1px 7px}
+.bd2{font-size:12px;font-weight:600;color:var(--sub);background:var(--panel2);border-radius:6px;padding:1px 7px}
+.scr.open .bd2{background:var(--panel)}
+.scd{margin:2px 4px 10px;padding:12px;background:var(--panel2);border-radius:14px}
+.scg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sc .calnote,.sx .calnote{padding:10px 16px 16px;font-size:12px;color:var(--mute);line-height:1.6}
+.sx .etabs,.sc .etabs{margin:14px 14px 10px}
 /* 키보드로 이동할 때 초점 표시 */
 :focus-visible{outline:2px solid var(--s1);outline-offset:2px}
 .tq:focus-visible,.card :focus-visible{outline-offset:1px}
@@ -299,6 +361,9 @@ footer .disc{margin-top:10px;color:var(--sub);font-weight:700}
     </div>
   </div>
 </header>
+<div class="vsw"><div class="wrap"><div class="vseg" id="vseg" role="tablist" aria-label="화면 전환">
+  <button type="button" role="tab" data-v="macro">매크로</button><button type="button" role="tab" data-v="biz">기업·섹터</button>
+</div></div></div>
 <div class="tk"><div class="wrap" id="ticker"></div></div>
 <div class="warn" id="warn" hidden><div class="wrap"><div id="warnText"></div></div></div>
 <nav class="nav"><div class="wrap" id="nav"></div><div class="sub" id="sub" hidden><div class="wrap" id="subIn"></div></div></nav>
@@ -394,9 +459,11 @@ function render(){
   // 섹션: 맨 앞에 즐겨찾기
   M.sections.forEach(s=>(s.cards||[]).forEach(c=>{ CARDMAP[c.main]={card:c,section:s}; if(!c.tone) c.tone="--s1"; }));   // 단일 그래프는 기본 톤 하나로 통일
   SECTIONS=[{id:"fav",label:"★ 즐겨찾기",eyebrow:"FAVORITES",note:"꾹 눌러 끌면 순서 변경 · 이 기기에만 저장",type:"fav",periods:M.periods},...M.sections];
-  document.getElementById("nav").innerHTML=SECTIONS.map((s,i)=>`<button type="button" class="tab${i===1?" on":""}" data-s="${s.id}" aria-expanded="false">${esc(s.label)}${(s.type==="calendar"||s.type==="earnings")?"":'<span class="cv2">▾</span>'}</button>`).join("");
+  SECTIONS.forEach(s=>{ s.view=s.view||"macro"; });
+  renderNav();
   const main=document.getElementById("main");
   main.innerHTML=SECTIONS.map(sectionHTML).join("");
+  applyView(false);
   SECTIONS.forEach(s=>{
     if(s.type==="fav"){ PERIOD.fav="1Y"; renderFavBasis(); return; }
     const periods=s.periods||M.periods;
@@ -434,9 +501,10 @@ function render(){
   setupSubNav();
   if(LOCAL) loadLocalCalendar();
   if(M.earnings) loadEarnings();
+  document.getElementById("vseg").addEventListener("click",e=>{ const b=e.target.closest("button[data-v]"); if(b) setView(b.dataset.v,true); });
 
   // 메뉴 강조
-  const links=[...document.querySelectorAll("#nav .tab")];
+  const links={forEach:f=>[...document.querySelectorAll("#nav .tab")].forEach(f),find:f=>[...document.querySelectorAll("#nav .tab")].find(f)};
   // ※ scrollIntoView는 페이지 전체를 움직여 휠 스크롤과 충돌하므로, 메뉴 줄만 가로로 이동한다
   const navBox=document.querySelector(".nav .wrap"); let curSec="";
   const so=new IntersectionObserver(es=>es.forEach(e=>{
@@ -460,13 +528,16 @@ function render(){
     const a=e.target.closest('a[href^="#"]'); if(!a) return;
     const t=document.getElementById(a.getAttribute("href").slice(1)); if(!t) return;
     e.preventDefault();
+    const sec=t.closest("section"); if(sec&&sec.hidden) setView("macro",false);   // 기업·섹터 화면에서 요약 띠 누르면 매크로로
     scrollTo({top:t.getBoundingClientRect().top+scrollY-52,behavior:SMOOTH});
   });
   addEventListener("scroll",()=>{ if(openTip){ openTip(); openTip=null; } },{passive:true});
 }
 
 function sectionHTML(s){
-  const head=`<div class="sh"><div><div class="ey">${esc(s.eyebrow||"")}</div><h2>${esc(s.label)}<span class="note">${esc(s.note||"")}</span></h2></div>${(s.type==="calendar"||s.type==="earnings")?"":`<div class="per" id="per-${s.id}" role="group" aria-label="기간 선택"></div>`}</div>`;
+  const head=`<div class="sh"><div><div class="ey">${esc(s.eyebrow||"")}</div><h2>${esc(s.label)}<span class="note">${esc(s.note||"")}</span></h2></div>${NOSUB(s.type)?"":`<div class="per" id="per-${s.id}" role="group" aria-label="기간 선택"></div>`}</div>`;
+  if(s.type==="sectors") return `<section id="${s.id}">${head}<div id="secBox"><div class="cal"><div class="empty">섹터 자료 불러오는 중…</div></div></div></section>`;
+  if(s.type==="screener") return `<section id="${s.id}">${head}<div id="scrBox"><div class="cal"><div class="empty">스크리너 자료 불러오는 중…</div></div></div></section>`;
   if(s.type==="calendar") return `<section id="${s.id}">${head}${calendarHTML()}</section>`;
   if(s.type==="earnings") return `<section id="${s.id}">${head}<div class="cal" id="earnBox"><div class="empty">실적발표 일정 불러오는 중…</div></div></section>`;
   if(s.type==="fav") return `<section id="${s.id}">${head}<div id="favBody"></div></section>`;
@@ -688,6 +759,26 @@ function setupFavList(list){
   list.addEventListener("contextmenu",e=>{ if(e.target.closest(".frow")) e.preventDefault(); });
 }
 
+// ── 화면 전환: 매크로 / 기업·섹터 (계산기처럼 맨 위 버튼) — 마지막 선택을 이 기기에 기억 ──
+const NOSUB=t=>["calendar","earnings","sectors","screener"].includes(t);   // 하위 지표 메뉴가 없는 섹션
+let VIEW="macro"; try{ VIEW=localStorage.getItem("view")==="biz"?"biz":"macro"; }catch(e){}
+if(location.hash==="#biz") VIEW="biz";
+function renderNav(){
+  const vis=SECTIONS.filter(s=>s.view===VIEW);
+  document.getElementById("nav").innerHTML=vis.map((s,i)=>`<button type="button" class="tab${i===0?" on":""}" data-s="${s.id}" aria-expanded="false">${esc(s.label)}${NOSUB(s.type)?"":'<span class="cv2">▾</span>'}</button>`).join("");
+  document.querySelectorAll("#vseg button").forEach(b=>{ const on=b.dataset.v===VIEW; b.classList.toggle("on",on); b.setAttribute("aria-selected",on); });
+}
+function applyView(scroll){
+  SECTIONS.forEach(s=>{ const el=document.getElementById(s.id); if(el) el.hidden=s.view!==VIEW; });
+  if(VIEW==="biz") loadBiz();
+  if(scroll) scrollTo({top:0,behavior:"auto"});
+}
+function setView(v,scroll){
+  if(v===VIEW) return; VIEW=v; try{ localStorage.setItem("view",v); }catch(e){}
+  closeSub(); renderNav(); applyView(scroll);
+  CHARTS.filter(c=>c.drawn&&c.section.view===VIEW).forEach(queueDraw);   // 숨겨져 있던 동안 크기가 바뀌었을 수 있음
+}
+
 // ── 상단 탭 → 하위 지표 버튼 (누르면 그 차트로 바로 이동) ──
 function goTo(id){
   const t=document.getElementById(id); if(!t) return;
@@ -702,7 +793,7 @@ function setupSubNav(){
   nav.addEventListener("click",e=>{
     const b=e.target.closest(".tab"); if(!b) return;
     const s=SECTIONS.find(x=>x.id===b.dataset.s);
-    if(s.type==="calendar"||s.type==="earnings"){ goTo(s.id); return; }
+    if(NOSUB(s.type)){ goTo(s.id); return; }
     if(subOpen===s.id){ closeSub(); return; }
     const pre=s.type==="fav"?"fr-":"c-";
     const items=(s.cards||[]).map(c=>`<button type="button" data-go="${pre}${c.main}">${esc(c.title||I[c.main].short||I[c.main].name)}</button>`).join("");
@@ -715,6 +806,179 @@ function setupSubNav(){
   document.addEventListener("click",e=>{ if(subOpen&&!e.target.closest(".nav")) closeSub(); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&subOpen) closeSub(); });
 }
+
+// ════════ 기업·섹터 화면 ════════
+let BIZ_P=null, SECD=null, SECS=null, SECS_P=null, SCR=null, SCRC=null, SCRC_P=null;
+const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+function loadBiz(){
+  if(BIZ_P) return BIZ_P;
+  const j=f=>fetch(DATA+f,{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  BIZ_P=Promise.all([j("sectors.json"),j("screener.json")]).then(([a,b])=>{ SECD=a; SCR=b; renderSectors(); renderScreener(); });
+  return BIZ_P;
+}
+const pct=(v,d=1)=>v==null?"–":`${v>0?"+":v<0?"-":""}${Math.abs(v).toFixed(d)}%`;
+const pctC=(v,d=1)=>`<span class="${dir(v)}">${pct(v,d)}</span>`;
+const n0=v=>v==null?"–":fmt(v,0);
+
+// ── 섹터 강세: 기간 하나 골라 가로 막대 순위, 누르면 추이·구성 종목 ──
+const SX={mk:lsGet("sx_mk","us"), per:lsGet("sx_per","1M"), rel:lsGet("sx_rel",false), open:"", cper:"1Y"};
+const SXP=[["1W","1주"],["1M","1개월"],["3M","3개월"],["6M","6개월"],["1Y","1년"],["YTD","연초"]];
+function renderSectors(){
+  const box=document.getElementById("secBox"); if(!box) return;
+  if(!SECD||!SECD[SX.mk]){ box.innerHTML=`<div class="cal"><div class="empty">섹터 자료가 아직 없습니다. 다음 업데이트 후 보입니다.</div></div>`; return; }
+  const m=SECD[SX.mk], bench=m.rows.find(r=>r.bench)||m.rows[0], bv=bench.ret[SX.per];
+  const val=r=>{ const v=r.ret[SX.per]; return v==null?null:(SX.rel&&!r.bench?v-bv:v); };
+  const rows=m.rows.filter(r=>!r.bench).sort((a,b)=>(val(b)??-1e9)-(val(a)??-1e9));
+  const mx=Math.max(1,...[bench,...rows].map(r=>Math.abs(val(r)||0)));
+  const bar=v=>{ if(v==null) return ""; const w=Math.abs(v)/mx*50; return `<i class="${v>=0?"pos":"neg"}" style="${v>=0?`left:50%`:`right:50%`};width:${w.toFixed(1)}%"></i>`; };
+  const row=(r,isB)=>{ const v=isB?bv:val(r), open=SX.open===r.code;
+    return `<button type="button" class="sxr${isB?" bench":""}${open?" open":""}" data-code="${esc(r.code)}" aria-expanded="${open}">
+      <span class="sxn"><b>${esc(r.name)}</b><small>${esc(r.code)}${isB?" · 기준":""}</small></span>
+      <span class="sxb">${bar(v)}<em></em></span><span class="sxv ${dir(v)}">${SX.rel&&!isB?(v==null?"–":`${v>0?"+":v<0?"-":""}${Math.abs(v).toFixed(1)}%p`):pct(v)}</span></button>`+
+      (open?sxDetail(r,bench):""); };
+  box.innerHTML=`<div class="sx">
+    <div class="etabs" role="tablist">${["us","kr"].map(k=>SECD[k]?`<button type="button" data-mk="${k}" class="${k===SX.mk?"on":""}" aria-selected="${k===SX.mk}">${esc(SECD[k].title)}</button>`:"").join("")}</div>
+    <div class="sxc"><div class="per sxper" role="group" aria-label="기간">${SXP.map(([k,l])=>`<button type="button" data-per="${k}" class="${k===SX.per?"on":""}">${l}</button>`).join("")}</div>
+    <div class="per sxmode" role="group" aria-label="보기"><button type="button" data-rel="0" class="${SX.rel?"":"on"}">수익률</button><button type="button" data-rel="1" class="${SX.rel?"on":""}">기준 대비</button></div></div>
+    <div class="sxsrc">${esc(m.note)} · ${fmtDate(m.as_of)} 종가 · 기준 ${esc(bench.name)}${SX.rel?` (기준 수익률을 뺀 값, %p)`:""}</div>
+    <div class="sxlist">${row(bench,true)}${rows.map(r=>row(r,false)).join("")}</div>
+    <div class="calnote">가격: Yahoo Finance(배당 반영 수정주가) · 구성 종목: ${SX.mk==="us"?"Yahoo Finance":"네이버 금융"} · ${esc(SECD.updated_at||"")} 갱신</div></div>`;
+  if(SX.open) drawSector();
+}
+function sxDetail(r,bench){
+  const hold=r.holdings&&r.holdings.length?`<div class="sxh"><b>구성 상위 종목</b>${r.holdings.map(h=>`<span>${esc(h.name)}${h.weight!=null?` <small>${h.weight}%</small>`:""}</span>`).join("")}</div>`:"";
+  return `<div class="sxd"><div class="sxg">${SXP.map(([k,l])=>`<div><span class="l">${l}</span><span class="v ${dir(r.ret[k])}">${pct(r.ret[k])}</span><span class="l2">기준 ${pct(bench.ret[k])}</span></div>`).join("")}</div>
+    <div class="per sxcper" role="group" aria-label="차트 기간">${[["1M","1개월"],["3M","3개월"],["6M","6개월"],["1Y","1년"],["3Y","3년"],["5Y","5년"]].map(([k,l])=>`<button type="button" data-cper="${k}" class="${k===SX.cper?"on":""}">${l}</button>`).join("")}</div>
+    <div class="cv sxcv" id="sxcv"><div class="msg">차트 불러오는 중…</div></div>
+    <div class="lg"><span><i style="color:var(--s1)"></i>${esc(r.name)}</span><span><i class="d" style="color:var(--sp)"></i>${esc(bench.name)}</span><span style="color:var(--mute)">시작 = 100</span></div>${hold}
+    <div class="sxprice">현재가 ${SX.mk==="us"?"$"+fmt(r.price,2):fmt(r.price,0)+"원"} · ${fmtDate(r.date)}</div></div>`;
+}
+function drawSector(){
+  if(!SECS){ if(!SECS_P) SECS_P=fetch(DATA+"sector_series.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{ SECS=j; drawSector(); }).catch(()=>{ const el=document.getElementById("sxcv"); if(el) el.innerHTML=`<div class="msg">차트 자료를 불러오지 못했습니다</div>`; }); return; }
+  const el=document.getElementById("sxcv"); if(!el) return;
+  const m=SECS[SX.mk]; if(!m) return;
+  const bench=(SECD[SX.mk].rows.find(r=>r.bench)||{}).code;
+  const last=m.dates[m.dates.length-1], sk=startKey(SX.cper,last);
+  let i0=m.dates.findIndex(d=>d>=sk); if(i0<0) i0=0;
+  const a=m.values[SX.open]||[], b=m.values[bench]||[];
+  const seg=(arr)=>{ let base=null; return m.dates.slice(i0).map((d,i)=>{ const v=arr[i0+i]; if(v==null) return null; if(base==null) base=v; return [d,v/base*100]; }).filter(Boolean); };
+  lineChart(el,[{pts:seg(b),color:"--sp",dash:true,lab:"기준"},{pts:seg(a),color:"--s1",lab:"섹터"}],{fmtv:v=>fmt(v,1)});
+}
+
+// 간단한 선 차트 (섹터 추이·종목 차트 공용): lines=[{pts:[[date,v]],color,dash,lab,w}], bars=[[date,v]] (아래 거래량)
+function lineChart(el,lines,opt={}){
+  const W=el.clientWidth, H=el.clientHeight; if(!W) return;
+  lines=lines.filter(l=>l.pts&&l.pts.length>1); if(!lines.length){ el.innerHTML=`<div class="msg">자료가 부족합니다</div>`; return; }
+  const bars=opt.bars||null, padL=8, padT=10, padB=22, barH=bars?Math.round(H*.2):0;
+  const vals=lines.flatMap(l=>l.pts.map(p=>p[1])); let lo=Math.min(...vals), hi=Math.max(...vals); const pv=(hi-lo)*.08||1; lo-=pv; hi+=pv;
+  const {ticks}=niceTicks(lo,hi,4); lo=Math.min(lo,ticks[0]); hi=Math.max(hi,ticks[ticks.length-1]);
+  const tl=v=>opt.fmtv?opt.fmtv(v):fmt(v,0);
+  const padR=Math.max(34,Math.max(...ticks.map(v=>tl(v).length))*6.4+12);
+  const keys=[...new Set(lines.flatMap(l=>l.pts.map(p=>p[0])))].sort(), t0=toT(keys[0]), t1=toT(keys[keys.length-1]);
+  const X=t=>padL+(t-t0)/((t1-t0)||1)*(W-padL-padR), Y=v=>padT+(hi-v)/((hi-lo)||1)*(H-padT-padB-barH);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  ticks.forEach(v=>{ const y=Y(v); svg+=`<line x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" style="stroke:var(--grid)"/><text class="ax" x="${W-padR+6}" y="${y+3.5}">${tl(v)}</text>`; });
+  const spanD=(t1-t0)/864e5, xt=[];
+  if(spanD>800){ for(let y=new Date(t0).getUTCFullYear()+1;y<=new Date(t1).getUTCFullYear();y++) xt.push([Date.UTC(y,0,1),String(y)]); }
+  else if(spanD>100){ const st=spanD>300?3:1; for(let t=Date.UTC(new Date(t0).getUTCFullYear(),new Date(t0).getUTCMonth()+1,1);t<=t1;){ const d=new Date(t); if(d.getUTCMonth()%st===0) xt.push([t,d.getUTCMonth()===0?String(d.getUTCFullYear()):`${d.getUTCMonth()+1}월`]); t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1); } }
+  else { const sd=spanD>45?14:7; for(let t=Math.ceil(t0/864e5)*864e5;t<=t1;t+=sd*864e5){ const d=new Date(t); xt.push([t,`${d.getUTCMonth()+1}/${d.getUTCDate()}`]); } }
+  xt.forEach(([t,l])=>{ const x=X(t); if(x<padL+8||x>W-padR-8) return; svg+=`<text class="ax" x="${x}" y="${H-6}" text-anchor="middle">${l}</text>`; });
+  if(bars){ const bmax=Math.max(1,...bars.map(b=>b[1]||0)), base=H-padB, bw=Math.max(1,(W-padL-padR)/bars.length-1);
+    bars.forEach(([d,v])=>{ const h=(v||0)/bmax*(barH-4), x=X(toT(d))-bw/2; svg+=`<rect x="${x.toFixed(1)}" y="${(base-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" style="fill:var(--bar)" opacity=".7"/>`; }); }
+  lines.forEach(l=>{ const d=l.pts.map((p,i)=>(i?"L":"M")+X(toT(p[0])).toFixed(1)+","+Y(p[1]).toFixed(1)).join("");
+    svg+=`<path d="${d}" fill="none" style="stroke:var(${l.color})" stroke-width="${l.w||(l.dash?1.6:2.2)}" ${l.dash?'stroke-dasharray="5 4"':""} stroke-linejoin="round" stroke-linecap="round"/>`; });
+  const mainL=lines[lines.length-1], lp=mainL.pts[mainL.pts.length-1];
+  svg+=`<circle cx="${X(toT(lp[0])).toFixed(1)}" cy="${Y(lp[1]).toFixed(1)}" r="4" style="fill:var(${mainL.color});stroke:var(--panel)" stroke-width="2"/></svg>`;
+  el.innerHTML=svg;
+}
+document.addEventListener("click",e=>{
+  const box=e.target.closest("#secBox"); if(!box) return;
+  const t=e.target.closest("[data-mk],[data-per],[data-rel],[data-cper],.sxr"); if(!t) return;
+  if(t.dataset.mk){ SX.mk=t.dataset.mk; SX.open=""; lsSet("sx_mk",SX.mk); }
+  else if(t.dataset.per){ SX.per=t.dataset.per; lsSet("sx_per",SX.per); }
+  else if(t.dataset.rel){ SX.rel=t.dataset.rel==="1"; lsSet("sx_rel",SX.rel); }
+  else if(t.dataset.cper){ SX.cper=t.dataset.cper; drawSector(); t.parentNode.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===t)); return; }
+  else if(t.classList.contains("sxr")){ SX.open=SX.open===t.dataset.code?"":t.dataset.code; }
+  renderSectors();
+});
+
+// ── 국내주식 스크리너 ──
+const SC={cond:new Set(lsGet("sc_cond",[])), mkt:lsGet("sc_mkt","all"), sort:lsGet("sc_sort","score"), view:lsGet("sc_view","rank"), lim:50, open:""};
+function scConds(){ const r=(SCR&&SCR.rules)||{}, n=r.streak_days||5;
+  return [["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`]]; }
+const SCSORT=[["score","충족 많은 순"],["ch","등락률"],["up","상승여력"],["f5","외국인 5일"],["o5","기관 5일"],["vr","거래량 배수"],["cap","시가총액"]];
+function scBadges(r){
+  const b=[], k=r.k||{}, n=(SCR.rules||{}).streak_days||5;
+  if(r.fs>=n) b.push(`외인 ${r.fs}일`); if(r.os>=n) b.push(`기관 ${r.os}일`);
+  if(k.cu) b.push("컨센↑"); if(k.an) b.push(`정배열 전환`); else if(k.al) b.push(`정배열 ${r.al}일`);
+  if(k.vx) b.push(`거래량 ${fmt(r.vr,1)}배`);
+  return b.map(x=>`<span class="bd">${esc(x)}</span>`).join("");
+}
+function scRow(r){
+  const open=SC.open===r.c;
+  return `<button type="button" class="scr${open?" open":""}" data-c="${r.c}" aria-expanded="${open}">
+    <span class="scn"><b>${esc(r.n)}</b><small>${esc(r.m)} · ${esc(r.ind||"")}</small></span>
+    <span class="scp"><b>${n0(r.px)}</b>${pctC(r.ch,2)}</span>
+    <span class="scb">${scBadges(r)}${r.up!=null?`<span class="bd2">여력 ${pct(r.up)}</span>`:""}</span></button>`+(open?scDetail(r):"");
+}
+function scDetail(r){
+  const g=[["외국인 5일",r.f5==null?"–":`${r.f5>0?"+":""}${fmt(r.f5,0)}억`,dir(r.f5)],["기관 5일",r.o5==null?"–":`${r.o5>0?"+":""}${fmt(r.o5,0)}억`,dir(r.o5)],
+    ["외국인 연속",`${r.fs}일`,""],["기관 연속",`${r.os}일`,""],["목표주가",r.tg?n0(r.tg):"–",""],["목표가 변화",r.tgc==null?"–":pct(r.tgc,2),dir(r.tgc)],
+    ["영업이익E(억)",r.op?n0(r.op):"–",""],["이익E 변화",r.opc==null?"–":pct(r.opc),dir(r.opc)],["상승여력",pct(r.up),dir(r.up)],
+    ["정배열",r.al?`${r.al}일째`:"아님",""],["20일선 이격",pct(r.d20),dir(r.d20)],["거래량 배수",r.vr==null?"–":`${fmt(r.vr,1)}배`,""],
+    ["5일",pct(r.r5),dir(r.r5)],["20일",pct(r.r20),dir(r.r20)],["60일",pct(r.r60),dir(r.r60)]];
+  return `<div class="scd"><div class="scg">${g.map(([l,v,c])=>`<div><span class="l">${l}</span><span class="v ${c}">${v}</span></div>`).join("")}</div>
+    <div class="cv sccv" id="sccv"><div class="msg">차트 불러오는 중…</div></div>
+    <div class="lg"><span><i style="color:var(--tx)"></i>종가</span><span><i style="color:var(--s1)"></i>5일</span><span><i style="color:var(--s2)"></i>20일</span><span><i style="color:var(--s3)"></i>60일</span><span><i class="b" style="background:var(--bar)"></i>거래량</span></div>
+    <div class="sxprice">시가총액 ${r.cap?fmt(r.cap/10000,1)+"조":"–"} · ${fmtDate(r.d)} 종가 · <a href="https://m.stock.naver.com/domestic/stock/${r.c}/total" target="_blank" rel="noopener">네이버 금융</a></div></div>`;
+}
+function drawStock(){
+  if(!SCRC){ if(!SCRC_P) SCRC_P=fetch(DATA+"screener_charts.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{ SCRC=j.series||{}; drawStock(); }).catch(()=>{ SCRC={}; drawStock(); }); return; }
+  const el=document.getElementById("sccv"); if(!el) return;
+  const s=SCRC[SC.open];
+  if(!s){ el.innerHTML=`<div class="msg">차트는 조건을 2개 이상 충족한<br>상위 종목만 제공합니다</div>`; return; }
+  const ma=n=>s.c.map((_,i)=>i>=n-1?[s.d[i],s.c.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n]:null).filter(Boolean).filter(p=>p[0]>=s.d[Math.max(0,s.d.length-60)]);
+  const from=s.d[Math.max(0,s.d.length-60)], px=s.d.map((d,i)=>[d,s.c[i]]).filter(p=>p[0]>=from);
+  lineChart(el,[{pts:ma(60),color:"--s3",w:1.6},{pts:ma(20),color:"--s2",w:1.6},{pts:ma(5),color:"--s1",w:1.6},{pts:px,color:"--tx",w:2.2}],
+    {bars:s.d.map((d,i)=>[d,s.v[i]]).filter(p=>p[0]>=from)});
+}
+function renderScreener(){
+  const box=document.getElementById("scrBox"); if(!box) return;
+  if(!SCR||!SCR.rows){ box.innerHTML=`<div class="cal"><div class="empty">스크리너 자료가 아직 없습니다. 다음 업데이트 후 보입니다.</div></div>`; return; }
+  let rows=SCR.rows.filter(r=>(SC.mkt==="all"||r.m===SC.mkt)&&[...SC.cond].every(k=>(r.k||{})[k]));
+  const key=SC.sort; rows=[...rows].sort((a,b)=>key==="score"?(b.score-a.score)||((b.cap||0)-(a.cap||0)):((b[key]??-1e18)-(a[key]??-1e18)));
+  let list="";
+  if(SC.view==="ind"){
+    const g={}; rows.forEach(r=>{ (g[r.ind||"기타"]=g[r.ind||"기타"]||[]).push(r); });
+    const groups=Object.entries(g).sort((a,b)=>b[1].length-a[1].length);
+    list=groups.slice(0,SC.lim/5).map(([k,rs])=>{ const avg=rs.reduce((a,r)=>a+(r.ch||0),0)/rs.length;
+      return `<div class="scgh"><b>${esc(k)}</b><span>${rs.length}종목 · 평균 ${pctC(avg,2)}</span></div>${rs.slice(0,8).map(scRow).join("")}`; }).join("");
+    if(groups.length>SC.lim/5) list+=`<button type="button" class="emore" data-more="1">업종 더 보기 (${groups.length-SC.lim/5}개 더)</button>`;
+  }else{
+    list=rows.slice(0,SC.lim).map(scRow).join("")+(rows.length>SC.lim?`<button type="button" class="emore" data-more="1">더 보기 (${rows.length-SC.lim}종목 더)</button>`:"");
+  }
+  box.innerHTML=`<div class="sc">
+    <div class="scf"><div class="chips">${scConds().map(([k,l])=>`<button type="button" class="chip${SC.cond.has(k)?" on":""}" data-cond="${k}" aria-pressed="${SC.cond.has(k)}">${esc(l)}</button>`).join("")}</div>
+      <div class="scrow"><div class="per" role="group" aria-label="시장">${[["all","전체"],["코스피","코스피"],["코스닥","코스닥"]].map(([k,l])=>`<button type="button" data-mkt="${k}" class="${k===SC.mkt?"on":""}">${l}</button>`).join("")}</div>
+        <div class="per" role="group" aria-label="보기">${[["rank","전체 순위"],["ind","업종별"]].map(([k,l])=>`<button type="button" data-view="${k}" class="${k===SC.view?"on":""}">${l}</button>`).join("")}</div>
+        <select class="scs" aria-label="정렬">${SCSORT.map(([k,l])=>`<option value="${k}"${k===SC.sort?" selected":""}>${l}</option>`).join("")}</select></div></div>
+    <div class="scsum"><b>${rows.length}</b>종목${SC.cond.size?` · 켠 조건 ${SC.cond.size}개 모두 충족`:" · 조건을 켜면 걸러집니다"} · ${fmtDate(SCR.as_of)} 기준</div>
+    <div class="sclist">${list||`<div class="empty">조건을 모두 충족하는 종목이 없습니다. 조건을 줄여 보세요.</div>`}</div>
+    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
+  if(SC.open) drawStock();
+}
+document.addEventListener("click",e=>{
+  const box=e.target.closest("#scrBox"); if(!box) return;
+  const t=e.target.closest("[data-cond],[data-mkt],[data-view],[data-more],.scr"); if(!t) return;
+  if(t.dataset.cond){ const k=t.dataset.cond; SC.cond.has(k)?SC.cond.delete(k):SC.cond.add(k); lsSet("sc_cond",[...SC.cond]); SC.lim=50; }
+  else if(t.dataset.mkt){ SC.mkt=t.dataset.mkt; lsSet("sc_mkt",SC.mkt); SC.lim=50; }
+  else if(t.dataset.view){ SC.view=t.dataset.view; lsSet("sc_view",SC.view); SC.lim=50; }
+  else if(t.dataset.more){ SC.lim+=50; }
+  else if(t.classList.contains("scr")){ SC.open=SC.open===t.dataset.c?"":t.dataset.c; }
+  renderScreener();
+});
+document.addEventListener("change",e=>{ if(e.target.matches("#scrBox .scs")){ SC.sort=e.target.value; lsSet("sc_sort",SC.sort); SC.lim=50; renderScreener(); } });
 
 // ── 실적발표 (국내 KIND+네이버 컨센서스 / 미국 Nasdaq) ──
 let EARN=null, earnTab="kr", earnAll=false;

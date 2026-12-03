@@ -1,0 +1,206 @@
+"""국내주식 스크리너 — 코스피·코스닥 시가총액 상위 종목을 조건으로 거름 (기업·섹터 화면).
+
+출처: 네이버 금융 모바일 API (2026-12-03 GitHub 서버에서 확인, 개인 참고용 제3자 자료)
+  - 시가총액 순위: /api/stocks/marketValue/all?page=&pageSize=100   (itemCode, stockName, sosok 0=코스피 1=코스닥, marketValue 억원)
+  - 업종 이름:     /api/stocks/industry?page=1&pageSize=100         (groups: no, name)
+  - 일별 시세:     /api/stock/{코드}/price?pageSize=80              (최근 것부터: 종가·시고저·거래량)
+  - 투자자별:      /api/stock/{코드}/trend?pageSize=10              (외국인·기관 순매매 수량, 종가)
+  - 목표주가·업종: /api/stock/{코드}/integration                    (consensusInfo.priceTargetMean, industryCode)
+  - 영업이익 E:    /api/stock/{코드}/finance/annual                  (isConsensus=Y 인 올해 '영업이익', 억원)
+조건(설정 config.yaml screener):
+  외국인 N일 연속 순매수 / 기관 N일 연속 / 컨센서스 상향(목표가 또는 올해 영업이익 추정치가 최대 31일 전 기록보다 높음)
+  이평 정배열(5>10>20>60일) / 정배열 전환 N일 이내 / 거래량 N배(당일 ÷ 직전 10거래일 평균)
+"""
+from __future__ import annotations
+
+import logging
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from statistics import mean
+
+from .common import CollectorError, get, to_float
+
+log = logging.getLogger("market-info")
+API = "https://m.stock.naver.com/api"
+
+
+def _num(v) -> float | None:
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    return to_float(re.sub(r"[^\d.\-]", "", str(v).replace("+", "")) or None)
+
+
+def _get(path: str, **kw):
+    from .earnings import BROWSER                       # 네이버 금융 접속 머리글 (실적발표와 같음)
+    return get(API + path, headers=BROWSER, retries=1, timeout=20, **kw).json()
+
+
+def universe(top_n: int) -> list[dict]:
+    """보통주만 시가총액 순 top_n (ETF·ETN·우선주·스팩 제외)."""
+    out, page = [], 1
+    while len(out) < top_n and page <= 15:
+        j = _get("/stocks/marketValue/all", params={"page": page, "pageSize": 100})
+        rows = j.get("stocks") or []
+        if not rows:
+            break
+        for r in rows:
+            code, name = r.get("itemCode", ""), r.get("stockName", "")
+            if r.get("stockEndType") != "stock" or not code.endswith("0") or "스팩" in name or re.search(r"우[A-C]?$", name):
+                continue
+            out.append({"code": code, "name": name, "mkt": "코스피" if r.get("sosok") == "0" else "코스닥",
+                        "cap": _num(r.get("marketValue"))})
+        page += 1
+    return out[:top_n]
+
+
+def industries() -> dict[str, str]:
+    j = _get("/stocks/industry", params={"page": 1, "pageSize": 100})
+    return {str(g["no"]): g["name"] for g in j.get("groups") or []}
+
+
+def _op_estimate(fin: dict) -> float | None:
+    info = (fin or {}).get("financeInfo") or {}
+    keys = [t["key"] for t in info.get("trTitleList") or [] if t.get("isConsensus") == "Y"]
+    if not keys:
+        return None
+    this_year = str(date.today().year)
+    key = next((k for k in keys if k.startswith(this_year)), keys[0])
+    for row in info.get("rowList") or []:
+        if row.get("title") == "영업이익":
+            return _num(((row.get("columns") or {}).get(key) or {}).get("value"))
+    return None
+
+
+def fetch_one(s: dict) -> dict:
+    price = _get(f"/stock/{s['code']}/price", params={"pageSize": 80, "page": 1})
+    trend = _get(f"/stock/{s['code']}/trend", params={"pageSize": 10})
+    integ = _get(f"/stock/{s['code']}/integration")
+    try:
+        op = _op_estimate(_get(f"/stock/{s['code']}/finance/annual"))
+    except Exception:  # noqa: BLE001 — 컨센서스 없는 종목 많음
+        op = None
+    rows = sorted(({"d": r["localTradedAt"][:10], "c": _num(r.get("closePrice")), "v": _num(r.get("accumulatedTradingVolume")),
+                    "ch": _num(r.get("fluctuationsRatio"))} for r in price or [] if r.get("localTradedAt")), key=lambda r: r["d"])
+    rows = [r for r in rows if r["c"]]
+    inv = [{"d": r["bizdate"], "f": _num(r.get("foreignerPureBuyQuant")) or 0, "o": _num(r.get("organPureBuyQuant")) or 0,
+            "c": _num(r.get("closePrice")) or 0} for r in trend or []]           # 최근 것부터
+    cons = integ.get("consensusInfo") or {}
+    return {**s, "rows": rows, "inv": inv, "target": _num(cons.get("priceTargetMean")), "op": op,
+            "ind_code": str(integ.get("industryCode") or "")}
+
+
+def _ma(c: list[float], n: int, end: int) -> float | None:
+    return mean(c[end - n + 1:end + 1]) if end - n + 1 >= 0 else None
+
+
+def _streak(vals: list[float]) -> int:
+    n = 0
+    for v in vals:                                       # 최근 것부터
+        if v > 0:
+            n += 1
+        else:
+            break
+    return n
+
+
+def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
+    c, v = [r["c"] for r in x["rows"]], [r["v"] or 0 for r in x["rows"]]
+    last = len(c) - 1
+    aligned = lambda i: all(m is not None for m in (_ma(c, 60, i),)) and \
+        _ma(c, 5, i) > _ma(c, 10, i) > _ma(c, 20, i) > _ma(c, 60, i)
+    align_days = 0
+    for i in range(last, 58, -1):
+        if aligned(i):
+            align_days += 1
+        else:
+            break
+    ma20 = _ma(c, 20, last)
+    prev10 = v[-11:-1]
+    vr = round(v[-1] / mean(prev10), 2) if len(prev10) == 10 and mean(prev10) > 0 else None
+    ret = lambda n: round((c[-1] / c[-1 - n] - 1) * 100, 1) if len(c) > n and c[-1 - n] else None
+    inv = x["inv"]
+    f5 = round(sum(r["f"] * r["c"] for r in inv[:5]) / 1e8, 1) if inv else None   # 억원 (수량×종가 근사)
+    o5 = round(sum(r["o"] * r["c"] for r in inv[:5]) / 1e8, 1) if inv else None
+    fs, os_ = _streak([r["f"] for r in inv]), _streak([r["o"] for r in inv])
+    # 컨센서스 변화: 최대 lookback일 전 기록 중 가장 오래된 것과 비교 (오늘 기록 제외)
+    cut = (date.fromisoformat(today) - timedelta(days=cfg.get("consensus_lookback", 31))).isoformat()
+    older = [h for h in hist if h[0] < today]
+    base = next((h for h in older if h[0] >= cut), None) or (older[-1] if older else None)
+    tgc = round((x["target"] / base[1] - 1) * 100, 2) if base and base[1] and x["target"] else None
+    opc = round((x["op"] / base[2] - 1) * 100, 1) if base and base[2] and x["op"] and base[2] > 0 else None
+    n = cfg.get("streak_days", 5)
+    flags = {
+        "fo": fs >= n and os_ >= n,                                   # 외국인·기관 동시 N일 연속
+        "f": fs >= n,
+        "o": os_ >= n,
+        "cu": bool((tgc is not None and tgc >= 0.05) or (opc is not None and opc >= 1)),
+        "al": align_days > 0,
+        "an": 0 < align_days <= cfg.get("align_new_days", 5),
+        "vx": vr is not None and vr >= cfg.get("volume_mult", 2),
+    }
+    return {"c": x["code"], "n": x["name"], "m": x["mkt"], "cap": x["cap"], "px": c[-1], "ch": x["rows"][-1]["ch"],
+            "d": x["rows"][-1]["d"], "fs": fs, "os": os_, "f5": f5, "o5": o5,
+            "tg": x["target"], "tgc": tgc, "op": x["op"], "opc": opc,
+            "up": round((x["target"] / c[-1] - 1) * 100, 1) if x["target"] and c[-1] else None,
+            "al": align_days, "d20": round((c[-1] / ma20 - 1) * 100, 1) if ma20 else None, "vr": vr,
+            "r5": ret(5), "r20": ret(20), "r60": ret(60), "k": flags,
+            "score": sum(flags[k] for k in ("f", "o", "cu", "al", "vx"))}
+
+
+def update_history(hist: dict, code: str, today: str, target, op, keep_days: int = 45) -> list[list]:
+    """목표가·이익 추정치가 바뀐 날만 기록 (용량 절약). 오래된 기록은 정리하되 기준점 하나는 남김."""
+    h = hist.get(code, [])
+    if target is None and op is None:
+        return h
+    if not h or h[-1][1:] != [target, op]:
+        if h and h[-1][0] == today:
+            h[-1] = [today, target, op]
+        else:
+            h.append([today, target, op])
+    cut = (date.fromisoformat(today) - timedelta(days=keep_days)).isoformat()
+    old = [r for r in h if r[0] < cut]
+    h = ([old[-1]] if old else []) + [r for r in h if r[0] >= cut]
+    hist[code] = h
+    return h
+
+
+def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
+    """반환: (표, 차트용 가격(상위 종목만), 갱신된 컨센서스 기록)."""
+    uni = universe(cfg.get("top_n", 500))
+    if len(uni) < 50:
+        raise CollectorError(f"시가총액 순위를 충분히 받지 못함 ({len(uni)}종목)")
+    ind = industries()
+    with ThreadPoolExecutor(max_workers=cfg.get("workers", 6)) as ex:
+        res = list(ex.map(lambda s: _safe(fetch_one, s), uni))
+    ok = [r for r in res if r and len(r["rows"]) >= 61]
+    fail = len(uni) - len(ok)
+    if len(ok) < len(uni) * 0.5:
+        raise CollectorError(f"종목 자료를 절반 이상 못 받음 ({fail}/{len(uni)})")
+    today = max(x["rows"][-1]["d"] for x in ok)
+    rows = []
+    for x in ok:
+        h = update_history(hist, x["code"], today, x["target"], x["op"])
+        r = analyze(x, cfg, h, today)
+        r["ind"] = ind.get(x["ind_code"], "기타")
+        rows.append(r)
+    rows.sort(key=lambda r: (-r["score"], -(r["cap"] or 0)))
+    # 차트(누르면 펼침)용 가격: 조건을 2개 이상 충족한 상위 80종목만 (저장소 용량)
+    charts = {}
+    for r in [r for r in rows if r["score"] >= 2][:80]:
+        x = next(x for x in ok if x["code"] == r["c"])
+        charts[r["c"]] = {"d": [q["d"] for q in x["rows"]], "c": [q["c"] for q in x["rows"]], "v": [q["v"] for q in x["rows"]]}
+    log.info("  ✓ 스크리너 %d종목 (실패 %d) · 기준일 %s · 조건 2개↑ %d종목", len(rows), fail, today,
+             sum(1 for r in rows if r["score"] >= 2))
+    return {"as_of": today, "count": len(rows), "failed": fail, "rows": rows,
+            "rules": {k: cfg.get(k) for k in ("streak_days", "volume_mult", "align_new_days", "consensus_lookback")}}, charts, hist
+
+
+def _safe(fn, s):
+    try:
+        return fn(s)
+    except Exception as e:  # noqa: BLE001 — 한 종목 실패는 건너뜀
+        log.info("  · 스크리너 %s(%s) 건너뜀: %s", s.get("name"), s.get("code"), str(e)[:80])
+        return None

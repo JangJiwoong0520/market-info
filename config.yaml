@@ -159,9 +159,23 @@ sections:
       - { main: cnn_fg, range: [0, 100] }
       - { main: kr_fg, range: [0, 100] }
       - { main: crypto_fg, range: [0, 100] }
+  # ── 기업·섹터 화면 (view: biz) — 화면 맨 위 [매크로 | 기업·섹터] 버튼으로 전환 ──
+  - id: sectors
+    label: 섹터 강세
+    eyebrow: SECTORS
+    note: 대표 섹터 ETF 수익률(배당 반영) · 섹터를 누르면 추이 차트와 구성 상위 종목
+    type: sectors
+    view: biz
+  - id: screener
+    label: 종목 스크리너
+    eyebrow: SCREENER
+    note: 코스피·코스닥 시가총액 상위 500종목 · 조건을 눌러 켜고 끔(켠 조건은 모두 충족)
+    type: screener
+    view: biz
   - id: earnings
     label: 실적발표
     eyebrow: EARNINGS
+    view: biz
     note: 국내 KRX KIND(영업이익 컨센서스·전년 동기는 네이버 금융, 억원) · 미국 Nasdaq(시가총액 300억 달러 이상)
     type: earnings
   - id: calendar
@@ -352,3 +366,67 @@ macro_view:
                 "장단기 차이 축소 → 경기 둔화 기대 반영 가능, 장기채 상대적 우호.",
                 "장단기 금리차 큰 변화 없음."]
 
+
+# ── 기업·섹터 화면 ──────────────────────────────────────────
+# 섹터별 강세: 대표 섹터 ETF 수익률 (Yahoo 일별 종가). 구성 상위 종목: 미국 Yahoo, 한국 네이버 금융 ETF 분석
+#  코드·이름은 2026-12-03 Yahoo·네이버 금융에서 확인. bench: 비교 기준(첫 줄)
+sectors:
+  enabled: true
+  us:
+    title: 미국 섹터
+    note: SPDR 섹터 ETF · 반도체는 VanEck SMH
+    items:
+      - { code: SPY,  name: S&P 500, bench: true }
+      - { code: XLK,  name: 기술 }
+      - { code: SMH,  name: 반도체 }
+      - { code: XLC,  name: 커뮤니케이션 }
+      - { code: XLY,  name: 경기소비재 }
+      - { code: XLP,  name: 필수소비재 }
+      - { code: XLE,  name: 에너지 }
+      - { code: XLF,  name: 금융 }
+      - { code: XLV,  name: 헬스케어 }
+      - { code: XLI,  name: 산업재 }
+      - { code: XLB,  name: 소재 }
+      - { code: XLRE, name: 부동산 }
+      - { code: XLU,  name: 유틸리티 }
+  kr:
+    title: 한국 섹터
+    note: KODEX·TIGER·SOL·PLUS 섹터 ETF
+    items:
+      - { code: "069500", name: 코스피200, bench: true }   # KODEX 200
+      - { code: "091160", name: 반도체 }        # KODEX 반도체
+      - { code: "266370", name: IT }            # KODEX IT
+      - { code: "157490", name: 소프트웨어 }    # TIGER 소프트웨어
+      - { code: "305720", name: 2차전지 }       # KODEX 2차전지산업
+      - { code: "091180", name: 자동차 }        # KODEX 자동차
+      - { code: "466920", name: 조선 }          # SOL 조선TOP3플러스
+      - { code: "449450", name: 방산 }          # PLUS K방산
+      - { code: "139230", name: 중공업 }        # TIGER 200 중공업
+      - { code: "445290", name: 로봇 }          # KODEX 로봇액티브
+      - { code: "091170", name: 은행 }          # KODEX 은행
+      - { code: "102970", name: 증권 }          # KODEX 증권
+      - { code: "140700", name: 보험 }          # KODEX 보험
+      - { code: "117700", name: 건설 }          # KODEX 건설
+      - { code: "117680", name: 철강 }          # KODEX 철강
+      - { code: "117460", name: 에너지화학 }    # KODEX 에너지화학
+      - { code: "266420", name: 헬스케어 }      # KODEX 헬스케어
+      - { code: "244580", name: 바이오 }        # KODEX 바이오
+      - { code: "228790", name: 화장품 }        # TIGER 화장품
+      - { code: "266360", name: K콘텐츠 }       # KODEX K콘텐츠
+      - { code: "300950", name: 게임 }          # KODEX 게임산업
+      - { code: "228800", name: 여행레저 }      # TIGER 여행레저
+      - { code: "140710", name: 운송 }          # KODEX 운송
+      - { code: "266390", name: 경기소비재 }    # KODEX 경기소비재
+      - { code: "266410", name: 필수소비재 }    # KODEX 필수소비재
+
+# 국내주식 스크리너: 코스피·코스닥 시가총액 상위 종목 (네이버 금융 — 시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종)
+#  개인 참고용(제3자 자료). 하루 두 번(아침·오후 첫 실행)만 갱신해 요청을 줄임
+screener:
+  enabled: true
+  top_n: 500             # 시가총액 상위 몇 종목 (보통주만)
+  workers: 6             # 동시에 받을 종목 수
+  min_hours: 3           # 마지막 갱신 후 이 시간이 지나야 다시 받음 (수동 실행은 무시)
+  streak_days: 5         # 외국인·기관 연속 순매수 기준 일수
+  volume_mult: 2         # 거래량 배수 기준 (당일 ÷ 직전 10거래일 평균)
+  align_new_days: 5      # 정배열 전환 며칠 이내
+  consensus_lookback: 31 # 컨센서스 상향: 최대 며칠 전 기록과 비교

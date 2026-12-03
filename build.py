@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 import analysis
-from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, motir, sentiment, treasury, yahoo
+from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, motir, screener, sectors, sentiment, treasury, yahoo
 from collectors.common import CollectorError, mask, parse_date, today_kst
 
 ROOT = Path(__file__).resolve().parent
@@ -526,6 +526,48 @@ def main() -> int:
         failed.append({"id": "macro_view", "name": "경제지표 해석", "error": mask(str(e))[:200]})
         log.warning("  ✗ 경제지표 해석: %s", mask(str(e))[:200])
 
+    # ── 기업·섹터 화면 ──
+    # 섹터별 강세 (Yahoo 섹터 ETF + 구성 상위 종목) — 실패한 시장은 지난 자료 유지
+    sec_cfg = cfg.get("sectors") or {}
+    if sec_cfg.get("enabled") and (not only or "sectors" in only):
+        log.info("섹터별 강세 수집")
+        try:
+            table, series, errs = sectors.collect(sec_cfg)
+            for e in errs:
+                log.warning("  ✗ 섹터 %s", mask(e)[:160])
+            old_t, old_s = read_json("sectors") or {}, read_json("sector_series") or {}
+            for mk in ("us", "kr"):
+                if mk not in table and old_t.get(mk):
+                    table[mk], series[mk] = old_t[mk], old_s.get(mk, {})
+            if table:
+                write_json("sectors", {"updated_at": now_kst(), **table})
+                write_json("sector_series", series)
+            if errs:
+                failed.append({"id": "sectors", "name": "섹터별 강세", "error": mask("; ".join(errs))[:200]})
+        except Exception as e:  # noqa: BLE001
+            failed.append({"id": "sectors", "name": "섹터별 강세", "error": mask(str(e))[:200]})
+            log.warning("  ✗ 섹터별 강세: %s", mask(str(e))[:200])
+
+    # 국내주식 스크리너 (네이버 금융 500종목) — 요청이 많아 min_hours마다 한 번 (수동 --only screener는 바로)
+    scr_cfg = cfg.get("screener") or {}
+    if scr_cfg.get("enabled") and (not only or "screener" in only):
+        old_scr = read_json("screener") or {}
+        last = old_scr.get("updated_at", "")
+        due = bool(only and "screener" in only) or args.full or not last or \
+            (datetime.now(KST) - datetime.strptime(last, "%Y-%m-%d %H:%M").replace(tzinfo=KST)) >= timedelta(hours=scr_cfg.get("min_hours", 3))
+        if due:
+            log.info("국내주식 스크리너 수집")
+            try:
+                table, charts, hist = screener.collect(scr_cfg, read_json("screener_history") or {})
+                write_json("screener", {"updated_at": now_kst(), **table})
+                write_json("screener_charts", {"updated_at": now_kst(), "series": charts})
+                write_json("screener_history", hist)
+            except Exception as e:  # noqa: BLE001
+                failed.append({"id": "screener", "name": "국내주식 스크리너", "error": mask(str(e))[:200]})
+                log.warning("  ✗ 스크리너: %s", mask(str(e))[:200])
+        else:
+            log.info("국내주식 스크리너: %s에 갱신됨 → 이번엔 건너뜀", last)
+
     # 실적발표 일정 (국내 KIND + 네이버 컨센서스, 미국 Nasdaq)
     earn_info = None
     if (cfg.get("earnings") or {}).get("enabled"):
@@ -552,6 +594,7 @@ def main() -> int:
         "calendar": cal,
         "macro_view": macro_view,
         "exports_flash": flash_info,
+        "biz": {k: (read_json(k) or {}).get("updated_at") for k in ("sectors", "screener")},   # 기업·섹터 화면 자료 갱신 시각
         "calendar_week": {"start": week_start.isoformat(), "end": week_end.isoformat(), "events": week},
         "earnings": earn_info,
         "sources": cfg["sources"],

@@ -1,0 +1,54 @@
+name: 임시 점검 (확인 후 삭제)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt pykrx
+      - shell: bash {0}
+        run: |
+          python3 - <<'PY'
+          import json, traceback
+          from datetime import date, timedelta
+          print("=== yfinance ETF")
+          import yfinance as yf
+          for s in ["SPY","XLK","SMH","069500.KS","091160.KS","305720.KS","091170.KS"]:
+              try:
+                  h = yf.Ticker(s).history(period="1y", auto_adjust=False)
+                  print(s, len(h), h.index[-1].date() if len(h) else None, round(float(h["Close"].iloc[-1]),2) if len(h) else None)
+              except Exception as e: print(s, "ERR", e)
+          for s in ["XLK","091160.KS"]:
+              try:
+                  th = yf.Ticker(s).funds_data.top_holdings
+                  print(s, "top holdings:", th.head(5).to_dict() if th is not None else None)
+              except Exception as e: print(s, "holdings ERR", str(e)[:150])
+          print("=== pykrx")
+          try:
+              from pykrx import stock
+              d = stock.get_nearest_business_day_in_a_week()
+              print("nearest", d)
+              cap = stock.get_market_cap(d, market="ALL")
+              print("cap", cap.shape, list(cap.columns)[:6]); print(cap.sort_values("시가총액", ascending=False).head(3))
+              ohl = stock.get_market_ohlcv(d, market="ALL"); print("ohlcv", ohl.shape, list(ohl.columns))
+              fr = stock.get_market_net_purchases_of_equities(d, d, "KOSPI", "외국인"); print("frgn", fr.shape, list(fr.columns)); print(fr.head(3))
+              sec = stock.get_market_sector_classifications(d, "KOSPI") if hasattr(stock, "get_market_sector_classifications") else None
+              print("sector", None if sec is None else (sec.shape, list(sec.columns), sec.head(3).to_dict()))
+          except Exception as e:
+              traceback.print_exc()
+          print("=== naver")
+          from collectors.common import get
+          from collectors.earnings import BROWSER
+          for u in ["https://m.stock.naver.com/api/stock/005930/integration", "https://m.stock.naver.com/api/stock/005930/trend?pageSize=5",
+                    "https://m.stock.naver.com/api/stock/005930/basic"]:
+              try:
+                  j = get(u, headers=BROWSER, retries=1, timeout=20).json()
+                  s = json.dumps(j, ensure_ascii=False)
+                  print(u.split("/api/")[1], "len", len(s), "keys", list(j.keys())[:20] if isinstance(j, dict) else type(j).__name__)
+                  for k in ["consensusInfo", "researches", "industryCode", "dealTrendInfos"]:
+                      if isinstance(j, dict) and k in j: print("  ", k, json.dumps(j[k], ensure_ascii=False)[:300])
+                  if isinstance(j, list): print("  ", s[:400])
+              except Exception as e: print(u, "ERR", str(e)[:150])
+          PY

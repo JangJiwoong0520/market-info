@@ -11,6 +11,9 @@
   외국인 N일 연속 순매수 / 기관 N일 연속 / 컨센서스 상향(목표가 또는 올해 영업이익 추정치가 최대 31일 전 기록보다 높음)
   이평 정배열(5>10>20>60일) / 정배열 전환 N일 이내 / 거래량 N배(당일 ÷ 직전 10거래일 평균)
   52주 신고가(마지막 거래일 고가가 52주 최고가에 닿음 — 네이버 totalInfos highPriceOf52Weeks)
+  N일 신고가 돌파(종가 > 직전 N거래일 장중 최고가) / 거래대금 상위 N(종가×거래량 근사, 이 500종목 안 순위)
+  과열·침체(RSI 14일, 와일더 방식: 70 이상 / 30 이하)
+  ※ '충족 개수'(score)는 매수 쪽 신호만 센다: 외국인·기관 연속, 컨센서스 상향, 정배열, 거래량, 52주·N일 신고가
 """
 from __future__ import annotations
 
@@ -111,6 +114,17 @@ def _streak(vals: list[float]) -> int:
     return n
 
 
+def _rsi(c: list[float], n: int = 14) -> float | None:
+    """RSI(와일더): 첫 n일 평균 상승·하락폭에서 시작해 (이전×(n−1) + 오늘) ÷ n 으로 이어 계산."""
+    if len(c) <= n:
+        return None
+    d = [c[i] - c[i - 1] for i in range(1, len(c))]
+    up, dn = mean(max(x, 0) for x in d[:n]), mean(max(-x, 0) for x in d[:n])
+    for x in d[n:]:
+        up, dn = (up * (n - 1) + max(x, 0)) / n, (dn * (n - 1) + max(-x, 0)) / n
+    return 100.0 if dn == 0 else round(100 - 100 / (1 + up / dn), 1)
+
+
 def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
     c, v = [r["c"] for r in x["rows"]], [r["v"] or 0 for r in x["rows"]]
     last = len(c) - 1
@@ -138,6 +152,9 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
     opc = round((x["op"] / base[2] - 1) * 100, 1) if base and base[2] and x["op"] and base[2] > 0 else None
     highs = [r.get("h") or r["c"] for r in x["rows"]]
     hi52 = max([v for v in (x.get("hi52"), max(highs) if highs else None) if v] or [0]) or None
+    bo = cfg.get("breakout_days", 20)
+    prior = highs[-bo - 1:-1]                                        # 직전 N거래일 (오늘 제외)
+    rsi = _rsi(c, cfg.get("rsi_days", 14))
     n = cfg.get("streak_days", 5)
     flags = {
         "fo": fs >= n and os_ >= n,                                   # 외국인·기관 동시 N일 연속
@@ -149,6 +166,10 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
         "vx": vr is not None and vr >= cfg.get("volume_mult", 2),
         # 52주 신고가: 마지막 거래일 고가가 52주 최고가(네이버, 당일 포함)에 닿음
         "nh": bool(hi52 and (x["rows"][-1].get("h") or c[-1]) >= hi52 * 0.999),
+        "bo": len(prior) == bo and c[-1] > max(prior),               # N일 신고가 돌파 (종가 기준)
+        "hot": rsi is not None and rsi >= cfg.get("rsi_hot", 70),
+        "cold": rsi is not None and rsi <= cfg.get("rsi_cold", 30),
+        "tv": False,                                                  # 거래대금 상위: 전 종목 순위를 매긴 뒤 collect()에서
     }
     return {"c": x["code"], "n": x["name"], "m": x["mkt"], "cap": x["cap"], "px": c[-1], "ch": x["rows"][-1]["ch"],
             "d": x["rows"][-1]["d"], "fs": fs, "os": os_, "f5": f5, "o5": o5,
@@ -157,7 +178,8 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
             "al": align_days, "d20": round((c[-1] / ma20 - 1) * 100, 1) if ma20 else None, "vr": vr,
             "r5": ret(5), "r20": ret(20), "r60": ret(60), "k": flags,
             "hi52": hi52, "h52": round((c[-1] / hi52 - 1) * 100, 1) if hi52 else None,   # 52주 최고가 대비
-            "score": sum(flags[k] for k in ("f", "o", "cu", "al", "vx", "nh"))}
+            "rsi": rsi, "tv": round(c[-1] * v[-1] / 1e8),                # 거래대금(억원, 종가×거래량 근사)
+            "score": sum(flags[k] for k in ("f", "o", "cu", "al", "vx", "nh", "bo"))}
 
 
 def update_history(hist: dict, code: str, today: str, target, op, keep_days: int = 45) -> list[list]:
@@ -201,6 +223,9 @@ def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
         r = analyze(x, cfg, h, today)
         r["ind"] = ind.get(x["ind_code"], "기타")
         rows.append(r)
+    for i, r in enumerate(sorted(rows, key=lambda r: -r["tv"]), 1):  # 거래대금 순위 (이 500종목 안)
+        r["tvr"] = i
+        r["k"]["tv"] = i <= cfg.get("turnover_top", 50)
     rows.sort(key=lambda r: (-r["score"], -(r["cap"] or 0)))
     # 차트(누르면 펼침)용 가격: 조건을 2개 이상 충족한 상위 80종목만 (저장소 용량)
     charts = {}
@@ -211,7 +236,8 @@ def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
     log.info("  ✓ 스크리너 %d종목 (실패 %d) · 기준일 %s · 조건 2개↑ %d종목", len(rows), fail, today,
              sum(1 for r in rows if r["score"] >= 2))
     return {"as_of": today, "count": len(rows), "failed": fail, "rows": rows,
-            "rules": {k: cfg.get(k) for k in ("streak_days", "volume_mult", "align_new_days", "consensus_lookback")}}, charts, hist
+            "rules": {k: cfg.get(k) for k in ("streak_days", "volume_mult", "align_new_days", "consensus_lookback",
+                                              "breakout_days", "turnover_top", "rsi_days", "rsi_hot", "rsi_cold")}}, charts, hist
 
 
 def _safe(fn, s):

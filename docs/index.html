@@ -918,13 +918,15 @@ document.addEventListener("click",e=>{
 // ── 국내주식 스크리너 ──
 const SC={cond:new Set(lsGet("sc_cond",[])), mkt:lsGet("sc_mkt","all"), sort:lsGet("sc_sort","score"), view:lsGet("sc_view","rank"), lim:50, open:""};
 function scConds(){ const r=(SCR&&SCR.rules)||{}, n=r.streak_days||5;
-  return [["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`],["nh","52주 신고가"]]; }
-const SCSORT=[["score","충족 많은 순"],["ch","등락률"],["up","상승여력"],["f5","외국인 5일"],["o5","기관 5일"],["vr","거래량 배수"],["h52","52주 고가 근접"],["cap","시가총액"]];
+  return [["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`],["nh","52주 신고가"],["bo",`${r.breakout_days||20}일 신고가 돌파`],
+    ["tv",`거래대금 상위 ${r.turnover_top||50}`],["hot",`과열 (RSI ${r.rsi_hot||70}↑)`],["cold",`침체 (RSI ${r.rsi_cold||30}↓)`]]; }
+const SCSORT=[["score","충족 많은 순"],["ch","등락률"],["up","상승여력"],["f5","외국인 5일"],["o5","기관 5일"],["vr","거래량 배수"],["tv","거래대금"],["h52","52주 고가 근접"],["rsi","RSI 높은 순"],["-rsi","RSI 낮은 순"],["cap","시가총액"]];
 function scBadges(r){
   const b=[], k=r.k||{}, n=(SCR.rules||{}).streak_days||5;
   if(r.fs>=n) b.push(`외인 ${r.fs}일`); if(r.os>=n) b.push(`기관 ${r.os}일`);
   if(k.cu) b.push("컨센↑"); if(k.an) b.push(`정배열 전환`); else if(k.al) b.push(`정배열 ${r.al}일`);
-  if(k.vx) b.push(`거래량 ${fmt(r.vr,1)}배`); if(k.nh) b.push("52주 신고가");
+  if(k.vx) b.push(`거래량 ${fmt(r.vr,1)}배`); if(k.nh) b.push("52주 신고가"); else if(k.bo) b.push(`${(SCR.rules||{}).breakout_days||20}일 신고가`);
+  if(k.tv) b.push(`거래대금 ${r.tvr}위`); if(k.hot) b.push(`RSI ${fmt(r.rsi,0)} 과열`); if(k.cold) b.push(`RSI ${fmt(r.rsi,0)} 침체`);
   return b.map(x=>`<span class="bd">${esc(x)}</span>`).join("");
 }
 function scRow(r){
@@ -940,7 +942,8 @@ function scDetail(r){
     ["영업이익E(억)",r.op?n0(r.op):"–",""],["이익E 변화",r.opc==null?"–":pct(r.opc),dir(r.opc)],["상승여력",pct(r.up),dir(r.up)],
     ["정배열",r.al?`${r.al}일째`:"아님",""],["20일선 이격",pct(r.d20),dir(r.d20)],["거래량 배수",r.vr==null?"–":`${fmt(r.vr,1)}배`,""],
     ["5일",pct(r.r5),dir(r.r5)],["20일",pct(r.r20),dir(r.r20)],["60일",pct(r.r60),dir(r.r60)],
-    ["52주 최고가",r.hi52?n0(r.hi52):"–",""],["52주 고가 대비",r.h52==null?"–":pct(r.h52),dir(r.h52)],["시가총액",r.cap?fmt(r.cap/10000,1)+"조":"–",""]];
+    ["52주 최고가",r.hi52?n0(r.hi52):"–",""],["52주 고가 대비",r.h52==null?"–":pct(r.h52),dir(r.h52)],["시가총액",r.cap?fmt(r.cap/10000,1)+"조":"–",""],
+    ["RSI(14)",r.rsi==null?"–":fmt(r.rsi,1),r.rsi==null?"":r.rsi>=((SCR.rules||{}).rsi_hot||70)?"up":r.rsi<=((SCR.rules||{}).rsi_cold||30)?"dn":""],["거래대금",r.tv==null?"–":`${n0(r.tv)}억`,""],["거래대금 순위",r.tvr?`${r.tvr}위`:"–",""]];
   return `<div class="scd"><div class="scg">${g.map(([l,v,c])=>`<div><span class="l">${l}</span><span class="v ${c}">${v}</span></div>`).join("")}</div>
     <div class="cv sccv" id="sccv"><div class="msg">차트 불러오는 중…</div></div>
     <div class="lg"><span><i style="color:var(--tx)"></i>종가</span><span><i style="color:var(--s1)"></i>5일</span><span><i style="color:var(--s2)"></i>20일</span><span><i style="color:var(--s3)"></i>60일</span><span><i class="b" style="background:var(--bar)"></i>거래량</span></div>
@@ -960,7 +963,8 @@ function renderScreener(){
   const box=document.getElementById("scrBox"); if(!box) return;
   if(!SCR||!SCR.rows){ box.innerHTML=`<div class="cal"><div class="empty">스크리너 자료가 아직 없습니다. 다음 업데이트 후 보입니다.</div></div>`; return; }
   let rows=SCR.rows.filter(r=>(SC.mkt==="all"||r.m===SC.mkt)&&[...SC.cond].every(k=>(r.k||{})[k]));
-  const key=SC.sort; rows=[...rows].sort((a,b)=>key==="score"?(b.score-a.score)||((b.cap||0)-(a.cap||0)):((b[key]??-1e18)-(a[key]??-1e18)));
+  const asc=SC.sort.startsWith("-"), key=asc?SC.sort.slice(1):SC.sort;     // "-rsi" = 낮은 순
+  rows=[...rows].sort((a,b)=>key==="score"?(b.score-a.score)||((b.cap||0)-(a.cap||0)):asc?((a[key]??1e18)-(b[key]??1e18)):((b[key]??-1e18)-(a[key]??-1e18)));
   let list="";
   if(SC.view==="ind"){
     const g={}; rows.forEach(r=>{ (g[r.ind||"기타"]=g[r.ind||"기타"]||[]).push(r); });
@@ -978,7 +982,7 @@ function renderScreener(){
         <select class="scs" aria-label="정렬">${SCSORT.map(([k,l])=>`<option value="${k}"${k===SC.sort?" selected":""}>${l}</option>`).join("")}</select></div></div>
     <div class="scsum"><b>${rows.length}</b>종목${SC.cond.size?` · 켠 조건 ${SC.cond.size}개 모두 충족`:" · 조건을 켜면 걸러집니다"} · ${fmtDate(SCR.as_of)} 기준</div>
     <div class="sclist">${list||`<div class="empty">조건을 모두 충족하는 종목이 없습니다. 조건을 줄여 보세요.</div>`}</div>
-    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
+    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 이 500종목 안 순위 · RSI = 14일(와일더 방식) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
   if(SC.open) drawStock();
 }
 document.addEventListener("click",e=>{

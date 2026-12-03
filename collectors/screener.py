@@ -3,7 +3,7 @@
 출처: 네이버 금융 모바일 API (2026-12-03 GitHub 서버에서 확인, 개인 참고용 제3자 자료)
   - 시가총액 순위: /api/stocks/marketValue/all?page=&pageSize=100   (itemCode, stockName, sosok 0=코스피 1=코스닥, marketValue 억원)
   - 업종 이름:     /api/stocks/industry?page=1&pageSize=100         (groups: no, name)
-  - 일별 시세:     /api/stock/{코드}/price?pageSize=80              (최근 것부터: 종가·시고저·거래량)
+  - 일별 시세:     /api/stock/{코드}/price?pageSize=60&page=1,2     (최근 것부터: 종가·시고저·거래량, 한 번에 최대 60일)
   - 투자자별:      /api/stock/{코드}/trend?pageSize=10              (외국인·기관 순매매 수량, 종가)
   - 목표주가·업종: /api/stock/{코드}/integration                    (consensusInfo.priceTargetMean, industryCode)
   - 영업이익 E:    /api/stock/{코드}/finance/annual                  (isConsensus=Y 인 올해 '영업이익', 억원)
@@ -75,15 +75,18 @@ def _op_estimate(fin: dict) -> float | None:
 
 
 def fetch_one(s: dict) -> dict:
-    price = _get(f"/stock/{s['code']}/price", params={"pageSize": 80, "page": 1})
+    # 한 번에 최대 60일 (pageSize=80은 HTTP 400, 2026-12-03 확인) → 60일씩 두 페이지 = 120거래일
+    price = _get(f"/stock/{s['code']}/price", params={"pageSize": 60, "page": 1}) or []
+    price += _get(f"/stock/{s['code']}/price", params={"pageSize": 60, "page": 2}) or []
     trend = _get(f"/stock/{s['code']}/trend", params={"pageSize": 10})
     integ = _get(f"/stock/{s['code']}/integration")
     try:
         op = _op_estimate(_get(f"/stock/{s['code']}/finance/annual"))
     except Exception:  # noqa: BLE001 — 컨센서스 없는 종목 많음
         op = None
-    rows = sorted(({"d": r["localTradedAt"][:10], "c": _num(r.get("closePrice")), "v": _num(r.get("accumulatedTradingVolume")),
-                    "ch": _num(r.get("fluctuationsRatio"))} for r in price or [] if r.get("localTradedAt")), key=lambda r: r["d"])
+    rows = {r["localTradedAt"][:10]: {"d": r["localTradedAt"][:10], "c": _num(r.get("closePrice")), "v": _num(r.get("accumulatedTradingVolume")),
+                                      "ch": _num(r.get("fluctuationsRatio"))} for r in price if r.get("localTradedAt")}
+    rows = sorted(rows.values(), key=lambda r: r["d"])
     rows = [r for r in rows if r["c"]]
     inv = [{"d": r["bizdate"], "f": _num(r.get("foreignerPureBuyQuant")) or 0, "o": _num(r.get("organPureBuyQuant")) or 0,
             "c": _num(r.get("closePrice")) or 0} for r in trend or []]           # 최근 것부터
@@ -191,7 +194,8 @@ def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
     charts = {}
     for r in [r for r in rows if r["score"] >= 2][:80]:
         x = next(x for x in ok if x["code"] == r["c"])
-        charts[r["c"]] = {"d": [q["d"] for q in x["rows"]], "c": [q["c"] for q in x["rows"]], "v": [q["v"] for q in x["rows"]]}
+        q = x["rows"][-80:]                               # 이평60 계산 여유분 포함 최근 80일
+        charts[r["c"]] = {"d": [z["d"] for z in q], "c": [z["c"] for z in q], "v": [z["v"] for z in q]}
     log.info("  ✓ 스크리너 %d종목 (실패 %d) · 기준일 %s · 조건 2개↑ %d종목", len(rows), fail, today,
              sum(1 for r in rows if r["score"] >= 2))
     return {"as_of": today, "count": len(rows), "failed": fail, "rows": rows,

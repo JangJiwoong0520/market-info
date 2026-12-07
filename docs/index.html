@@ -274,6 +274,9 @@ section{padding:22px 0 4px}
 .etabs button{font:inherit;font-size:14px;font-weight:700;color:var(--mute);background:none;border:0;border-radius:9px;padding:7px 14px;cursor:pointer;white-space:nowrap}
 .etabs button.on{background:var(--seg-on);color:var(--seg-ontx);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .etabs small{font-weight:500;opacity:.75}
+#calendar .etabs{width:auto}                                    /* 지난주·이번 주·앞으로 3주: 날짜는 아랫줄 */
+#calendar .etabs button{flex:1;padding:6px 4px;line-height:1.25}
+#calendar .etabs small{display:block;font-size:11px}
 .cal td.e .sub2{display:block;font-size:12px;font-weight:400;color:var(--mute);margin-top:1px}
 .cal td.t small{display:block;font-size:12px;color:var(--mute)}
 .cal th.n small{display:block;font-weight:400}
@@ -1038,24 +1041,27 @@ function loadLocalCalendar(){
   }).catch(()=>{});
 }
 
-// 보기: "week" = 이번 주(월~일, 지난 발표 포함) / "next" = 앞으로 3주. 마지막 선택을 이 기기에 기억
+// 보기: "prev" = 지난주(월~일, 실제치 포함) / "week" = 이번 주(지난 발표 포함) / "next" = 앞으로 3주.
+// 이번 주·앞으로 3주는 마지막 선택을 이 기기에 기억 (지난주는 가끔 보는 화면이라 기억하지 않음)
 let CALVIEW="next"; try{ CALVIEW=localStorage.getItem("calView")==="week"?"week":"next"; }catch(e){}
 function renderCalendar(){
   const box=document.querySelector("#calendar .cal"); if(box) box.outerHTML=calendarHTML();
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("#calendar .etabs button[data-cv]"); if(!b) return;
-  CALVIEW=b.dataset.cv; try{ localStorage.setItem("calView",CALVIEW); }catch(_){}
+  CALVIEW=b.dataset.cv; if(CALVIEW!=="prev") try{ localStorage.setItem("calView",CALVIEW); }catch(_){}
   renderCalendar();
 });
 const actCell=(v,vs)=>v?`<span class="${vs==="up"?"up":vs==="dn"?"dn":""}">${esc(v)}</span>`:"–";
 
 function calendarHTML(){
-  const wk=M.calendar_week||{};
+  const wk=M.calendar_week||{}, pw=M.calendar_prev_week||{};
   const local=CALVIEW==="next"&&LOCALCAL?LOCALCAL:null;
-  const rows=CALVIEW==="week"?(wk.events||[]):(local?local.events:(M.calendar||[]));
-  const tabs=`<div class="etabs" role="group" aria-label="일정 기간"><button type="button" data-cv="week" class="${CALVIEW==="week"?"on":""}" aria-pressed="${CALVIEW==="week"}">이번 주${wk.start?` <small>${wk.start.slice(5).replace("-",".")}~${wk.end.slice(5).replace("-",".")}</small>`:""}</button><button type="button" data-cv="next" class="${CALVIEW==="next"?"on":""}" aria-pressed="${CALVIEW==="next"}">앞으로 3주</button></div>`;
-  if(!rows.length) return `<div class="cal">${tabs}<div class="empty">${CALVIEW==="week"?"이번 주에":"앞으로 3주 안에"} 등록된 일정이 없습니다.</div></div>`;
+  const rows=CALVIEW==="prev"?(pw.events||[]):CALVIEW==="week"?(wk.events||[]):(local?local.events:(M.calendar||[]));
+  const rng=w=>w.start?` <small>${w.start.slice(5).replace("-",".")}~${w.end.slice(5).replace("-",".")}</small>`:"";
+  const tab=(k,l)=>`<button type="button" data-cv="${k}" class="${CALVIEW===k?"on":""}" aria-pressed="${CALVIEW===k}">${l}</button>`;
+  const tabs=`<div class="etabs" role="group" aria-label="일정 기간">${tab("prev","지난주"+rng(pw))}${tab("week","이번 주"+rng(wk))}${tab("next","앞으로 3주")}</div>`;
+  if(!rows.length) return `<div class="cal">${tabs}<div class="empty">${CALVIEW==="prev"?"지난주 일정 기록이 없습니다.":CALVIEW==="week"?"이번 주에 등록된 일정이 없습니다.":"앞으로 3주 안에 등록된 일정이 없습니다."}</div></div>`;
   const todayK=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
   const W="일월화수목금토";
   const hasCons=rows.some(r=>r.consensus||(r.ff&&r.ff.some(f=>f.fc)));

@@ -305,6 +305,12 @@ def period_label(key: str, cycle: str | None) -> str:
     return ""                                          # 일별(기준금리 등)은 현재 수준
 
 
+def fmt_ind(ind: dict, v: float) -> str:
+    """일정 표의 '이전·실제' 칸 글자: 지표 자릿수 + (%, 천명만) 단위."""
+    unit = {"%": "%", "천명": "천명"}.get(ind.get("unit", ""), "")
+    return f"{v:,.{ind.get('decimals', 2)}f}{unit}"
+
+
 def attach_prev_consensus(events: list[dict], cfg: dict, inds: list[dict], objs: dict) -> None:
     by_id = {i["id"]: i for i in inds}
     cons = cfg.get("calendar_consensus") or []
@@ -315,9 +321,7 @@ def attach_prev_consensus(events: list[dict], cfg: dict, inds: list[dict], objs:
         ind, obj = by_id.get(pid), objs.get(pid) or {}
         if ind and obj.get("series"):
             k, v = obj["series"][-1]
-            dec = ind.get("decimals", 2)
-            unit = {"%": "%", "천명": "천명"}.get(ind.get("unit", ""), "")
-            e["prev"] = f"{v:,.{dec}f}{unit}"
+            e["prev"] = fmt_ind(ind, v)
             e["prev_label"] = " ".join(x for x in (period_label(k, ind.get("cycle")), e.pop("prev_note", "")) if x)
             e["prev_key"] = k                          # 이 값의 기준일 — 발표 후 '실제치' 판단에 사용
         else:
@@ -334,6 +338,24 @@ def event_passed(e: dict, now: datetime) -> bool:
     if hhmm:
         return datetime.strptime(f"{e['date']} {hhmm}", "%Y-%m-%d %H:%M").replace(tzinfo=KST) <= now
     return e["date"] < now.strftime("%Y-%m-%d")
+
+
+def fill_late_actuals(events: list[dict], inds: list[dict], objs: dict, now: datetime) -> int:
+    """'지난주' 일정 중 실제치가 빈 것(이 페이지 데이터로 판단하는 일정): 발표 전 저장해 둔 '이전'의 기준일보다
+    새 값이 들어왔으면 그 값을 실제치로. ForexFactory 항목은 actuals.attach가 따로 채움."""
+    by_id, n = {i["id"]: i for i in inds}, 0
+    for e in events:
+        ind, obj = by_id.get(e.get("ind")), objs.get(e.get("ind")) or {}
+        if e.get("actual") or e.get("ff") or not e.get("prev_key") or not ind or not obj.get("series") \
+                or not event_passed(e, now):
+            continue
+        k, v = obj["series"][-1]
+        if k > e["prev_key"]:
+            e["actual"] = fmt_ind(ind, v)
+            if e.get("consensus"):
+                e["vs"] = actuals.compare(e["actual"], e["consensus"])
+            n += 1
+    return n
 
 
 def freeze_past(events: list[dict], old_events: list[dict], now: datetime, week_start: str) -> list[dict]:
@@ -479,8 +501,30 @@ def main() -> int:
     events = freeze_past(events, (old_cal.get("week") or []) + (old_cal.get("events") or []), now, week_start.isoformat())
     week = [e for e in events if week_start.isoformat() <= e["date"] <= week_end.isoformat()]
     events = [e for e in events if e["date"] >= today.isoformat()]
+    # '지난주' 보기: 주가 바뀌면 지난번 저장한 '이번 주'(발표 전 이전·예상, 실제치 포함)를 그대로 넘겨받음.
+    # 금요일 밤(한국시간) 美 발표처럼 주말을 넘긴 실제치는 여기서 계속 채운다.
+    prev_start = (week_start - timedelta(days=7)).isoformat()
+    if old_cal.get("week_start") == prev_start:
+        prev_week = old_cal.get("week") or []
+    elif old_cal.get("prev_week_start") == prev_start:
+        prev_week = old_cal.get("prev_week") or []
+    else:
+        prev_week = []
+    if prev_week:
+        n_late = fill_late_actuals(prev_week, inds, objs, now)
+        if rules:
+            try:
+                n_act, act_err = actuals.attach(prev_week, rules, now)
+                n_late += n_act
+                for e in act_err:
+                    failed.append({"id": "actuals", "name": "일정 실제치(지난주)", "error": mask(e)[:200]})
+                    log.warning("  ✗ 지난주 실제치 %s", mask(e)[:200])
+            except Exception as e:  # noqa: BLE001
+                failed.append({"id": "actuals", "name": "일정 실제치(지난주)", "error": mask(str(e))[:200]})
+        log.info("  ✓ 지난주 일정 %d건 (이번에 채운 실제치 %d건)", len(prev_week), n_late)
     write_json("calendar", {"updated_at": now_kst(), "events": events,
-                            "week_start": week_start.isoformat(), "week": week})
+                            "week_start": week_start.isoformat(), "week": week,
+                            "prev_week_start": prev_start, "prev_week": prev_week})
     cal = [e for e in events if e["date"] <= (today + timedelta(days=21)).isoformat()]
 
     # 잠정 수출 (산업통상부 매월 1일 보도자료, 20대 품목) — 새 보도자료가 있을 때만 PDF를 받음
@@ -596,6 +640,7 @@ def main() -> int:
         "exports_flash": flash_info,
         "biz": {k: (read_json(k) or {}).get("updated_at") for k in ("sectors", "screener")},   # 기업·섹터 화면 자료 갱신 시각
         "calendar_week": {"start": week_start.isoformat(), "end": week_end.isoformat(), "events": week},
+        "calendar_prev_week": {"start": prev_start, "end": (week_start - timedelta(days=1)).isoformat(), "events": prev_week},
         "earnings": earn_info,
         "sources": cfg["sources"],
         "indicators": {

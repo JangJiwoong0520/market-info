@@ -1065,6 +1065,8 @@ function calendarHTML(){
   const todayK=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
   const W="일월화수목금토";
   const hasCons=rows.some(r=>r.consensus||(r.ff&&r.ff.some(f=>f.fc)));
+  // ForexFactory 항목 중 숫자가 하나도 없는 줄(FOMC 성명·경제전망 등)은 숨김. 남은 줄이 하나면 회색 이름표도 생략
+  const ffRows=r=>{ const v=(r.ff||[]).filter(f=>f.prev||f.fc||f.act); return v.length?v:(r.ff||[]).slice(0,1); };
   let html=`<div class="cal">${tabs}<table class="evt"><thead><tr><th>시간</th><th>일정</th><th class="i">중요</th><th class="n">이전</th><th class="n">예상</th><th class="n">실제</th></tr></thead><tbody>`, last="";
   rows.forEach(r=>{
     if(r.date!==last){ const d=new Date(r.date+"T00:00:00"); html+=`<tr class="day${r.date<todayK?" past":""}"><td colspan="6">${r.date.slice(5).replace("-",".")} (${W[d.getDay()]})${r.date===todayK?" · 오늘":""}</td></tr>`; last=r.date; }
@@ -1075,9 +1077,10 @@ function calendarHTML(){
       `<td class="e${imp>=3?" hi":""}">${tm?`<small class="tm">${tm}</small>`:""}<span class="cty">${esc(C[r.country]||r.country||"")}</span>${esc(r.event)}${r.extra?' <small class="ffx">FF</small>':""}</td>`+
       `<td class="i" aria-label="중요도 ${imp} / 3">${"●".repeat(imp)}<span class="o">${"●".repeat(3-imp)}</span></td>`+
       (r.ff&&r.ff.length
-        ? `<td class="n">${r.ff.map(f=>`<span class="fl">${esc(f.prev||"–")}${f.name?`<small>${esc(f.name)}</small>`:""}</span>`).join("")}</td>`+
-          `<td class="n">${r.ff.map(f=>`<span class="fl">${esc(f.fc||"–")}${f.name?`<small>&nbsp;</small>`:""}</span>`).join("")}</td>`+
-          `<td class="n a">${r.ff.map(f=>`<span class="fl">${actCell(f.act,f.vs)}${f.name?`<small>&nbsp;</small>`:""}</span>`).join("")}</td></tr>`
+        ? (()=>{ const fs=ffRows(r), lab=fs.length>1;
+          return `<td class="n">${fs.map(f=>`<span class="fl">${esc(f.prev||"–")}${lab&&f.name?`<small>${esc(f.name)}</small>`:""}</span>`).join("")}</td>`+
+          `<td class="n">${fs.map(f=>`<span class="fl">${esc(f.fc||"–")}${lab&&f.name?`<small>&nbsp;</small>`:""}</span>`).join("")}</td>`+
+          `<td class="n a">${fs.map(f=>`<span class="fl">${actCell(f.act,f.vs)}${lab&&f.name?`<small>&nbsp;</small>`:""}</span>`).join("")}</td></tr>`; })()
         : `<td class="n">${r.prev?esc(r.prev)+(r.prev_label?`<small>${esc(r.prev_label)}</small>`:""):"–"}</td>`+
           `<td class="n">${r.consensus?esc(r.consensus):"–"}</td>`+
           `<td class="n a">${actCell(r.actual,r.vs)}</td></tr>`);

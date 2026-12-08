@@ -63,9 +63,9 @@ def copom_events(start: date, end: date) -> list[dict]:
     rows = [r for r in rows if "Copom" in r.get("evento", "")]
     # 이틀 회의 중 둘째 날(설명에 'Day 2')에 금리 결정 발표 (브라질 장 마감 후 → 한국시간 다음날 아침)
     day2 = sorted({r["dataEvento"][:10] for r in rows if re.search(r"Day\W*2", re.sub(r"<[^>]+>|&#160;|\u200b", " ", r.get("descricao") or ""))})
-    return [normalize({"date": d, "country": "BR", "event": "브라질 Copom 기준금리 결정 (현지 날짜)",
+    # 이름은 짧게 (현지 날짜라는 점은 화면 시간 칸의 '현지'로 표시)
+    return [normalize({"date": d, "country": "BR", "event": "브라질 기준금리",
                        "importance": 2, "source": "브라질 중앙은행", "prev": "br_selic"}) for d in day2]
-    return out
 
 
 def collect(cfg: dict, today: date, since: date | None = None) -> tuple[list[dict], list[str]]:

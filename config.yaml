@@ -14,6 +14,9 @@ site:
   title: Market Monitor
   subtitle: 금리 · 환율 · 자산 · 경제지표 · 수출
   disclaimer: 본 페이지의 정보는 참고용이며, 투자 판단의 책임은 투자자 본인에게 있습니다.
+  # 평일 자동 업데이트 시각(한국시간). 이 시각 + stale_grace_min분이 지나도 업데이트가 없으면 페이지 위에 경고
+  update_slots: ["06:10", "15:40"]
+  stale_grace_min: 60
 
 # 최초 수집 시작일 (20년 차트용으로 넉넉하게)
 history_start: "2000-01-01"

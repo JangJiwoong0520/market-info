@@ -447,6 +447,23 @@ fetch(DATA+"manifest.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw new Err
   .then(m=>{ M=m; render(); })
   .catch(e=>{ document.getElementById("main").innerHTML=`<div class="empty">데이터를 불러오지 못했습니다 (${esc(e.message)}). 잠시 후 새로고침 해주세요.</div>`; document.getElementById("updated").textContent="불러오기 실패"; });
 
+// 평일 예정 시각(한국시간) + 여유 시간이 지났는데 그 뒤 업데이트가 없으면 그 예정 시각("12.11 06:10")
+function lateSlot(upd){
+  const slots=(M.site&&M.site.update_slots)||["06:10","15:40"], grace=((M.site&&M.site.stale_grace_min)||60)*6e4;
+  const now=Date.now()+9*3600e3;                      // 한국시간을 UTC 칸에 담아 계산
+  let due=null;
+  for(let d=0;d<5&&!due;d++){
+    const day=new Date(now-d*864e5); if(day.getUTCDay()%6===0) continue;    // 토·일 제외
+    const ds=day.toISOString().slice(0,10);
+    for(const t of [...slots].sort().reverse()){
+      const T=Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10),+t.slice(0,2),+t.slice(3,5));
+      if(T+grace<=now){ due=[ds,t]; break; }
+    }
+  }
+  if(!due||!upd||String(upd)>=`${due[0]} ${due[1]}`) return null;
+  return `${due[0].slice(5).replace("-",".")} ${due[1]}`;
+}
+
 function render(){
   const I=M.indicators;
   document.getElementById("title").textContent=M.site.title;
@@ -462,11 +479,12 @@ function render(){
     return `<a class="tq" href="#c-${id}"><span class="n">${esc(ind.short)}</span><span class="p">${fmtVal({...ind,unit:ind.unit==="%"?"%":""},s.value)}</span>${right}${sparkSVG(s.spark,d,true)}</a>`;
   }).join("");
 
-  // 실패 안내
-  if(M.failed&&M.failed.length){
-    document.getElementById("warn").hidden=false;
-    document.getElementById("warnText").textContent=`⚠ 업데이트 실패 ${M.failed.length}건: ${M.failed.map(f=>f.name).join(", ")} — 이전 데이터와 기준일을 표시합니다.`;
-  }
+  // 실패·지연 안내
+  const warns=[];
+  if(M.failed&&M.failed.length) warns.push(`⚠ 업데이트 실패 ${M.failed.length}건: ${M.failed.map(f=>f.name).join(", ")} — 이전 데이터와 기준일을 표시합니다.`);
+  const late=lateSlot(M.updated_at);
+  if(late) warns.push(`⏰ ${late} 자동 업데이트가 아직 안 됐습니다 (마지막 ${String(M.updated_at).slice(5,16).replace("-",".")}) — GitHub 실행 지연일 수 있어요`);
+  if(warns.length){ document.getElementById("warn").hidden=false; document.getElementById("warnText").innerHTML=warns.map(esc).join("<br>"); }
 
   // 섹션: 맨 앞에 즐겨찾기
   M.sections.forEach(s=>(s.cards||[]).forEach(c=>{ CARDMAP[c.main]={card:c,section:s}; if(!c.tone) c.tone="--s1"; }));   // 단일 그래프는 기본 톤 하나로 통일

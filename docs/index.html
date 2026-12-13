@@ -449,14 +449,14 @@ fetch(DATA+"manifest.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw new Err
 
 // 평일 예정 시각(한국시간) + 여유 시간이 지났는데 그 뒤 업데이트가 없으면 그 예정 시각("12.11 06:10")
 function lateSlot(upd){
-  const slots=(M.site&&M.site.update_slots)||["06:10","15:40"], grace=((M.site&&M.site.stale_grace_min)||60)*6e4;
+  const raw=(M.site&&M.site.update_slots)||[{time:"06:10",days:[1,2,3,4,5,6]},{time:"15:40",days:[1,2,3,4,5]}];
+  const slots=raw.map(x=>typeof x==="string"?{time:x,days:[1,2,3,4,5]}:x), grace=((M.site&&M.site.stale_grace_min)||60)*6e4;
   const now=Date.now()+9*3600e3;                      // 한국시간을 UTC 칸에 담아 계산
   let due=null;
   for(let d=0;d<5&&!due;d++){
-    const day=new Date(now-d*864e5); if(day.getUTCDay()%6===0) continue;    // 토·일 제외
-    const ds=day.toISOString().slice(0,10);
-    for(const t of [...slots].sort().reverse()){
-      const T=Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10),+t.slice(0,2),+t.slice(3,5));
+    const day=new Date(now-d*864e5), ds=day.toISOString().slice(0,10);
+    for(const sl of slots.filter(x=>x.days.includes(day.getUTCDay())).sort((a,b)=>b.time.localeCompare(a.time))){
+      const t=sl.time, T=Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10),+t.slice(0,2),+t.slice(3,5));
       if(T+grace<=now){ due=[ds,t]; break; }
     }
   }

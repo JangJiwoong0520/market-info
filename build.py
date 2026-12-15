@@ -592,13 +592,17 @@ def main() -> int:
             failed.append({"id": "sectors", "name": "섹터별 강세", "error": mask(str(e))[:200]})
             log.warning("  ✗ 섹터별 강세: %s", mask(str(e))[:200])
 
-    # 국내주식 스크리너 (네이버 금융 500종목) — 요청이 많아 min_hours마다 한 번 (수동 --only screener는 바로)
+    # 국내주식 스크리너 (네이버 금융 500종목) — 요청이 많아 한국 장 마감 후, 새 거래일 자료가 있을 때만 한 번
+    # (장중·밤·아침 실행과 휴장일엔 건너뜀. 수동 --only screener 와 --full 은 바로)
     scr_cfg = cfg.get("screener") or {}
     if scr_cfg.get("enabled") and (not only or "screener" in only):
         old_scr = read_json("screener") or {}
         last = old_scr.get("updated_at", "")
+        now_k = datetime.now(KST)
+        kr_day = ((objs.get("kospi") or {}).get("series") or [[today.isoformat()]])[-1][0]   # 코스피 최신 거래일
+        after_close = now_k.weekday() < 5 and now_k.strftime("%H:%M") >= scr_cfg.get("after", "15:30")
         due = bool(only and "screener" in only) or args.full or not last or \
-            (datetime.now(KST) - datetime.strptime(last, "%Y-%m-%d %H:%M").replace(tzinfo=KST)) >= timedelta(hours=scr_cfg.get("min_hours", 3))
+            (after_close and old_scr.get("as_of", "") < kr_day)
         if due:
             log.info("국내주식 스크리너 수집")
             try:
@@ -610,7 +614,7 @@ def main() -> int:
                 failed.append({"id": "screener", "name": "국내주식 스크리너", "error": mask(str(e))[:200]})
                 log.warning("  ✗ 스크리너: %s", mask(str(e))[:200])
         else:
-            log.info("국내주식 스크리너: %s에 갱신됨 → 이번엔 건너뜀", last)
+            log.info("국내주식 스크리너: 건너뜀 (마지막 %s, 기준일 %s, 장 마감 후 새 거래일에만)", last, old_scr.get("as_of"))
 
     # 실적발표 일정 (국내 KIND + 네이버 컨센서스, 미국 Nasdaq)
     earn_info = None

@@ -71,8 +71,10 @@ indicators:
   - { id: br10y, name: 브라질 국채 10년, short: 10년(NTN-F), source: anbima, title_type: "Tesouro Prefixado com Juros Semestrais", target_years: 10, unit: "%", kind: rate, decimals: 2, lookback_days: 0 }
 
   # 환율
-  - { id: usdkrw, name: 원/달러, source: ecos, stat: 731Y001, item: "0000001", cycle: D, unit: 원, kind: level, decimals: 1, intraday: "KRW=X" }
-  - { id: jpykrw, name: 원/100엔, source: ecos, stat: 731Y001, item: "0000002", cycle: D, unit: 원, kind: level, decimals: 2, intraday: "JPYKRW=X", intraday_scale: 100 }
+  # ※ 2026-12-16: 731Y001(매매기준율)은 '전 영업일 시장평균'이라 하루 늦게 움직임 (12-15 시장 +1.7%인데 -0.8%로 표시)
+  #   → 서울외환시장 종가(15:30, 뉴스에 나오는 종가)·하나은행 고시 환율(당일)로 변경. 당일 종가가 아직 없으면 Yahoo로 잠정 채움
+  - { id: usdkrw, name: 원/달러, source: ecos, stat: 731Y003, item: "0000003", cycle: D, unit: 원, kind: level, decimals: 1, intraday: "KRW=X", latest_from: "KRW=X" }   # 원/달러(종가 15:30), 1990~
+  - { id: jpykrw, name: 원/100엔, source: ecos, stat: 731Y003, item: "0000006", cycle: D, unit: 원, kind: level, decimals: 2, intraday: "JPYKRW=X", intraday_scale: 100 }   # 원/100엔(하나은행 고시), 2005~
   - { id: usdbrl, name: 달러/헤알, source: bcb, sgs: 1, unit: 헤알, kind: level, decimals: 4, hidden: true }   # 원/헤알 계산용
   - { id: brlkrw, name: 원/헤알, source: derived, formula: [usdkrw, "/", usdbrl], unit: 원, kind: level, decimals: 2 }
   - { id: dxy,    name: 달러인덱스 (DXY), short: DXY, source: yahoo, symbol: "DX-Y.NYB", unit: pt, kind: level, decimals: 2, public: true, intraday: "DX-Y.NYB" }

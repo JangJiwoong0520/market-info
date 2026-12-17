@@ -56,6 +56,9 @@ indicators:
   - { id: kr3y,  name: 국고채 3년,  short: 3년,  source: ecos, stat: 817Y002, item: "010200000", cycle: D, unit: "%", kind: rate, decimals: 3 }
   - { id: kr10y, name: 국고채 10년, short: 10년, source: ecos, stat: 817Y002, item: "010210000", cycle: D, unit: "%", kind: rate, decimals: 3 }
   - { id: kr30y, name: 국고채 30년, short: 30년, source: ecos, stat: 817Y002, item: "010230000", cycle: D, unit: "%", kind: rate, decimals: 3 }
+  # 회사채 3년 (화면 숨김, JSON만) — 개인 계산기(S-RIM) 요구수익률 기본값용. ECOS 817Y002 시장금리(일별), 2026-12-17 실제 호출로 확인
+  - { id: kr_corp_aa3y,  name: "회사채 3년 (AA-)",  short: "회사채 AA-",  source: ecos, stat: 817Y002, item: "010300000", cycle: D, unit: "%", kind: rate, decimals: 3, hidden: true }   # 1995~
+  - { id: kr_corp_bbb3y, name: "회사채 3년 (BBB-)", short: "회사채 BBB-", source: ecos, stat: 817Y002, item: "010320000", cycle: D, unit: "%", kind: rate, decimals: 3, hidden: true }   # 2000-09~
 
   # 미국 금리 (FRED)
   - { id: us_fed, name: 美 기준금리(상단), short: 기준금리(상단), source: fred, series: DFEDTARU, unit: "%", kind: rate, decimals: 2, step: true }

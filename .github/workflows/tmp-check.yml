@@ -11,20 +11,22 @@ jobs:
       - name: naver check
         run: |
           python - <<'PY'
-          import requests, sys
+          import re, requests, sys
           sys.path.insert(0, ".")
           from collectors.earnings import BROWSER
-          F = "https://m.stock.naver.com/front-api/stock/domestic/overview"
-          for q in ["code=005930.KS", "code=KR7005930003", "code=005930&lang=ko", "code=A005930", "code=005930&type=stock", "code=035720", "code=000660"]:
-              try:
-                  r = requests.get(f"{F}?{q}", headers=dict(BROWSER, Referer="https://m.stock.naver.com/domestic/stock/005930/total"), timeout=20)
-                  print("==", q, r.status_code, r.text[:1500].replace("\n", " "))
-              except Exception as e:
-                  print("==", q, "ERR", e)
-          for u in ["https://navercomp.wisereport.co.kr/robots.txt", "https://m.stock.naver.com/robots.txt"]:
-              r = requests.get(u, headers=BROWSER, timeout=20); print("ROBOTS", u, r.status_code, r.text[:400].replace("\n", " | "))
-          r = requests.get("https://navercomp.wisereport.co.kr/v2/company/c1010001.aspx?cmp_cd=005930", headers=BROWSER, timeout=20)
-          import re
-          m = re.search(r'(기업개요.{0,1500})', re.sub(r"\s+", " ", r.text))
-          print("WISE", r.status_code, (m.group(1) if m else r.text[:300])[:1500])
+          seen = set()
+          for page in ["https://m.stock.naver.com/domestic/stock/005930/total", "https://m.stock.naver.com/domestic/stock/005930/overview",
+                       "https://m.stock.naver.com/domestic/stock/005930/info"]:
+              html = requests.get(page, headers=BROWSER, timeout=20).text
+              print("PAGE", page, len(html), "기업개요" in html, "summary" in html)
+              m = re.search(r'(기업개요.{0,600})', re.sub(r"<[^>]+>", " ", html))
+              if m: print("HTMLCTX", re.sub(r"\s+", " ", m.group(1))[:600])
+              for s_ in sorted(set(re.findall(r'src="([^"]+\.js)"', html))):
+                  if s_ in seen: continue
+                  seen.add(s_)
+                  u = s_ if s_.startswith("http") else "https://m.stock.naver.com" + s_
+                  try: js = requests.get(u, headers=BROWSER, timeout=20).text
+                  except Exception: continue
+                  for m in re.finditer(r'.{200}(?:corpSummary|companySummary|businessSummary|overviewText|corporationSummary|기업개요).{200}', js):
+                      print("CTX", m.group(0)[:400])
           PY

@@ -11,24 +11,31 @@ jobs:
       - name: naver check
         run: |
           python - <<'PY'
-          import json, requests, sys
+          import re, json, requests, sys
           sys.path.insert(0, ".")
           from collectors.earnings import BROWSER
-          B = "https://m.stock.naver.com/api"
-          def show(url, n=1500):
+          html = requests.get("https://m.stock.naver.com/domestic/stock/005930/total", headers=BROWSER, timeout=20).text
+          srcs = sorted(set(re.findall(r'src="([^"]+\.js)"', html)))
+          print("scripts", len(srcs))
+          pats = set()
+          for s in srcs:
+              u = s if s.startswith("http") else "https://m.stock.naver.com" + s
               try:
-                  r = requests.get(url, headers=BROWSER, timeout=20)
-                  print("==", url, r.status_code, r.headers.get("content-type"))
-                  print(r.text[:n].replace("\n", " "))
+                  js = requests.get(u, headers=BROWSER, timeout=20).text
               except Exception as e:
-                  print("==", url, "ERR", e)
-          r = requests.get(f"{B}/stock/005930/integration", headers=BROWSER, timeout=20).json()
-          print("integration keys:", list(r.keys()))
-          print("description:", json.dumps(r.get("description"), ensure_ascii=False)[:800])
-          print("researches[0]:", json.dumps((r.get("researches") or [None])[0], ensure_ascii=False)[:400])
-          for u in [f"{B}/news/stock/005930?pageSize=5&page=1",
-                    f"{B}/news/stock/005930?pageSize=3",
-                    f"{B}/stock/005930/news?pageSize=5&page=1",
-                    f"{B}/stock/005930/basic"]:
-              show(u)
+                  continue
+              for m in re.finditer(r'["`/](?:api/)?stock/[^"`]{0,80}', js):
+                  t = m.group(0)
+                  if any(k in t.lower() for k in ("overview", "company", "corp", "enter", "info", "summary", "desc")):
+                      pats.add(t[:120])
+          for t in sorted(pats)[:80]:
+              print("PAT", t)
+          B = "https://m.stock.naver.com/api"
+          for u in [f"{B}/stock/005930/overview", f"{B}/stock/005930/companyOverview", f"{B}/stock/005930/corporationOverview",
+                    f"{B}/stock/005930/enterprise", f"{B}/stock/005930/companyInfo", f"{B}/stock/005930/finance/summary"]:
+              try:
+                  r = requests.get(u, headers=BROWSER, timeout=20)
+                  print("==", u, r.status_code, r.text[:500].replace("\n", " "))
+              except Exception as e:
+                  print("==", u, "ERR", e)
           PY

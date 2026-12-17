@@ -16,26 +16,24 @@ jobs:
           from collectors.earnings import BROWSER
           html = requests.get("https://m.stock.naver.com/domestic/stock/005930/total", headers=BROWSER, timeout=20).text
           srcs = sorted(set(re.findall(r'src="([^"]+\.js)"', html)))
-          print("scripts", len(srcs))
-          pats = set()
           for s in srcs:
               u = s if s.startswith("http") else "https://m.stock.naver.com" + s
               try:
                   js = requests.get(u, headers=BROWSER, timeout=20).text
-              except Exception as e:
+              except Exception:
                   continue
-              for m in re.finditer(r'["`/](?:api/)?stock/[^"`]{0,80}', js):
-                  t = m.group(0)
-                  if any(k in t.lower() for k in ("overview", "company", "corp", "enter", "info", "summary", "desc")):
-                      pats.add(t[:120])
-          for t in sorted(pats)[:80]:
-              print("PAT", t)
-          B = "https://m.stock.naver.com/api"
-          for u in [f"{B}/stock/005930/overview", f"{B}/stock/005930/companyOverview", f"{B}/stock/005930/corporationOverview",
-                    f"{B}/stock/005930/enterprise", f"{B}/stock/005930/companyInfo", f"{B}/stock/005930/finance/summary"]:
+              for m in re.finditer(r'stock/domestic/overview', js):
+                  print("CTX", js[max(0, m.start()-300): m.end()+300].replace("\n", " "))
+              for m in re.finditer(r'front-api|frontApi|FRONT_API', js):
+                  print("BASE", js[max(0, m.start()-80): m.end()+120].replace("\n", " "))
+                  break
+          for u in ["https://m.stock.naver.com/front-api/stock/domestic/overview?code=005930",
+                    "https://m.stock.naver.com/front-api/stock/domestic/overview?itemCode=005930",
+                    "https://m.stock.naver.com/api/stock/domestic/overview?code=005930",
+                    "https://m.stock.naver.com/front-api/stock/summary?code=005930"]:
               try:
                   r = requests.get(u, headers=BROWSER, timeout=20)
-                  print("==", u, r.status_code, r.text[:500].replace("\n", " "))
+                  print("==", u, r.status_code, r.text[:1200].replace("\n", " "))
               except Exception as e:
                   print("==", u, "ERR", e)
           PY

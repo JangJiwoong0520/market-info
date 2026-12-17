@@ -601,8 +601,9 @@ def main() -> int:
         now_k = datetime.now(KST)
         kr_day = ((objs.get("kospi") or {}).get("series") or [[today.isoformat()]])[-1][0]   # 코스피 최신 거래일
         after_close = now_k.weekday() < 5 and now_k.strftime("%H:%M") >= scr_cfg.get("after", "15:30")
+        close_at = f"{kr_day} {scr_cfg.get('after', '15:30')}"           # 최신 거래일 장 마감 시각
         due = bool(only and "screener" in only) or args.full or not last or \
-            (after_close and old_scr.get("as_of", "") < kr_day)
+            (after_close and last < close_at)            # 마감 뒤에 받은 적이 없으면 (장중 수동 실행분은 다시 받음)
         if due:
             log.info("국내주식 스크리너 수집")
             try:

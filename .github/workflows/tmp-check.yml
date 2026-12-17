@@ -7,26 +7,30 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install requests pyyaml
+      - run: pip install requests pyyaml yfinance
       - name: naver check
         run: |
           python - <<'PY'
-          import re, requests, sys
+          import re, requests, sys, io
           sys.path.insert(0, ".")
           from collectors.earnings import BROWSER
-          seen = set()
-          for page in ["https://m.stock.naver.com/domestic/stock/005930/total", "https://m.stock.naver.com/domestic/stock/005930/overview",
-                       "https://m.stock.naver.com/domestic/stock/005930/info"]:
-              html = requests.get(page, headers=BROWSER, timeout=20).text
-              print("PAGE", page, len(html), "기업개요" in html, "summary" in html)
-              m = re.search(r'(기업개요.{0,600})', re.sub(r"<[^>]+>", " ", html))
-              if m: print("HTMLCTX", re.sub(r"\s+", " ", m.group(1))[:600])
-              for s_ in sorted(set(re.findall(r'src="([^"]+\.js)"', html))):
-                  if s_ in seen: continue
-                  seen.add(s_)
-                  u = s_ if s_.startswith("http") else "https://m.stock.naver.com" + s_
-                  try: js = requests.get(u, headers=BROWSER, timeout=20).text
-                  except Exception: continue
-                  for m in re.finditer(r'.{200}(?:corpSummary|companySummary|businessSummary|overviewText|corporationSummary|기업개요).{200}', js):
-                      print("CTX", m.group(0)[:400])
+          import yfinance as yf
+          for c in ["005930.KS", "247540.KQ", "950130.KQ", "003550.KS"]:
+              try:
+                  inf = yf.Ticker(c).info
+                  s = inf.get("longBusinessSummary") or ""
+                  print("YF", c, inf.get("longName"), "|", inf.get("industry"), "|", len(s), "|", s[:300])
+              except Exception as e:
+                  print("YF", c, "ERR", str(e)[:150])
+          try:
+              r = requests.get("https://kind.krx.co.kr/corpgeneral/corpList.do", params={"method": "download", "searchType": "13"},
+                               headers=BROWSER, timeout=30)
+              print("KIND", r.status_code, r.headers.get("content-type"), len(r.content))
+              t = r.content.decode("euc-kr", "replace")
+              print("KIND head", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", t[:3000]))[:1500])
+              for code in ["005930", "247540"]:
+                  i = t.find(code)
+                  print("KIND row", code, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", t[max(0, i-300): i+700]))[:700])
+          except Exception as e:
+              print("KIND ERR", e)
           PY

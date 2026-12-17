@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 import analysis
-from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, motir, screener, sectors, sentiment, treasury, yahoo
+from collectors import actuals, brazil, calendar, customs, earnings, ecos, fred, motir, screener, sectors, sentiment, stockinfo, treasury, yahoo
 from collectors.common import CollectorError, mask, parse_date, today_kst
 
 ROOT = Path(__file__).resolve().parent
@@ -611,8 +611,21 @@ def main() -> int:
                 write_json("screener_charts", {"updated_at": now_kst(), "series": charts})
                 write_json("screener_history", hist)
             except Exception as e:  # noqa: BLE001
+                table = None
                 failed.append({"id": "screener", "name": "국내주식 스크리너", "error": mask(str(e))[:200]})
                 log.warning("  ✗ 스크리너: %s", mask(str(e))[:200])
+            info_cfg = scr_cfg.get("info") or {}
+            if table and info_cfg.get("enabled", True):   # 종목을 누르면 보이는 기업 소개·뉴스 제목
+                log.info("스크리너 종목 기업 소개·뉴스")
+                try:
+                    info, info_err = stockinfo.collect(info_cfg, table["rows"], read_json("screener_info") or {})
+                    write_json("screener_info", {"updated_at": now_kst(), **info})
+                    for e in info_err:
+                        failed.append({"id": "screener_info", "name": "종목 기업 소개·뉴스", "error": mask(e)[:200]})
+                        log.warning("  ✗ %s", mask(e)[:200])
+                except Exception as e:  # noqa: BLE001
+                    failed.append({"id": "screener_info", "name": "종목 기업 소개·뉴스", "error": mask(str(e))[:200]})
+                    log.warning("  ✗ 기업 소개·뉴스: %s", mask(str(e))[:200])
         else:
             log.info("국내주식 스크리너: 건너뜀 (마지막 %s, 기준일 %s, 장 마감 후 새 거래일에만)", last, old_scr.get("as_of"))
 

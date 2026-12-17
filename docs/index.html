@@ -330,6 +330,20 @@ footer .disc{margin-top:10px;color:var(--sub);font-weight:700}
 .sxh span{background:var(--panel);border-radius:8px;padding:3px 8px}
 .sxh small{color:var(--mute)}
 .sxprice{margin-top:8px;font-size:12px;color:var(--mute)}.sxprice a{color:var(--mute)}
+/* 스크리너 종목 상세: 기업 소개 · 최근 뉴스 */
+.sci{margin-top:12px;padding-top:4px;border-top:1px solid var(--bd)}
+.sci .msg{padding:12px 0;font-size:13px;color:var(--mute)}
+.scih{margin:12px 0 6px;font-size:13px;font-weight:800;color:var(--tx)}
+.scip{margin:0;font-size:14px;line-height:1.55;color:var(--tx);word-break:keep-all}
+.scip b{font-weight:700}
+.scim{margin-top:4px;font-size:12px;color:var(--mute);line-height:1.5}.scim a{color:var(--acc)}
+.scen{margin-top:8px}.scen summary{font-size:12.5px;font-weight:600;color:var(--sub);cursor:pointer}
+.scen p{margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--sub)}
+.scnl{list-style:none;margin:0;padding:0}
+.scnl li{padding:8px 0;border-bottom:1px solid var(--bd2)}.scnl li:last-child{border-bottom:0}
+.scnl a{color:var(--tx);text-decoration:none;font-size:14px;font-weight:600;line-height:1.45;word-break:keep-all}
+.scnl small{display:block;margin-top:2px;font-size:12px;color:var(--mute)}
+.scmore{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--acc);text-decoration:none}
 @media (max-width:370px){.sxtw{padding:0 4px 6px}.sxt col.nm{width:5em}.sxt td{padding:7px 3px;font-size:12.5px}.sxt td.nm{padding-left:6px}.sxt td.nm b{font-size:12.5px}.sxt th button{font-size:11.5px}.sxt .sxd{width:min(100%,calc(100vw - 40px))}}
 /* 기업·섹터: 스크리너 */
 .scf{padding:14px 14px 6px}
@@ -969,7 +983,30 @@ function scDetail(r){
   return `<div class="scd"><div class="scg">${g.map(([l,v,c])=>`<div><span class="l">${l}</span><span class="v ${c}">${v}</span></div>`).join("")}</div>
     <div class="cv sccv" id="sccv"><div class="msg">차트 불러오는 중…</div></div>
     <div class="lg"><span><i style="color:var(--tx)"></i>종가</span><span><i style="color:var(--s1)"></i>5일</span><span><i style="color:var(--s2)"></i>20일</span><span><i style="color:var(--s3)"></i>60일</span><span><i class="b" style="background:var(--bar)"></i>거래량</span></div>
+    <div class="sci" id="sci"><div class="msg">기업 정보 불러오는 중…</div></div>
     <div class="sxprice">${fmtDate(r.d)} 종가 · <a href="https://m.stock.naver.com/domestic/stock/${r.c}/total" target="_blank" rel="noopener">네이버 금융</a></div></div>`;
+}
+// 기업 소개(KIND 업종·주요제품 + Yahoo 영문 개요) · 최근 뉴스 제목(네이버) — 종목을 처음 펼칠 때 screener_info.json을 읽음
+let SCI=null, SCI_P=null;
+function drawInfo(){
+  if(!SCI){ if(!SCI_P) SCI_P=fetch(DATA+"screener_info.json",{cache:"no-cache"}).then(r=>r.ok?r.json():{}).then(j=>{ SCI=j||{}; drawInfo(); }).catch(()=>{ SCI={}; drawInfo(); }); return; }
+  const el=document.getElementById("sci"); if(!el) return;
+  const c=SC.open, d=(SCI.desc||{})[c]||{}, ns=(SCI.news||{})[c];
+  const url=u=>/^https?:\/\//.test(u||"")?esc(u):"";
+  const naverNews=`https://m.stock.naver.com/domestic/stock/${esc(c)}/news`;
+  let h=`<div class="scih">기업 소개</div>`;
+  if(d.ind||d.prod){
+    h+=`<p class="scip">${d.ind?`<b>${esc(d.ind)}</b>`:""}${d.ind&&d.prod?" · ":""}${d.prod?`주요 제품: ${esc(d.prod)}`:""}</p>`;
+    const meta=[d.listed?`상장 ${esc(d.listed.replace(/-/g,"."))}`:"", d.ceo?`대표 ${esc(d.ceo)}`:"", url(d.web)?`<a href="${url(d.web)}" target="_blank" rel="noopener">홈페이지</a>`:""].filter(Boolean);
+    if(meta.length) h+=`<div class="scim">${meta.join(" · ")}</div>`;
+  }else h+=`<p class="scip" style="color:var(--mute)">기업 소개 자료가 아직 없습니다.</p>`;
+  if(d.en) h+=`<details class="scen"><summary>영문 사업 개요 (Yahoo Finance)</summary><p>${esc(d.en)}</p></details>`;
+  h+=`<div class="scih">최근 뉴스</div>`;
+  if(ns&&ns.length){
+    h+=`<ul class="scnl">${ns.map(n=>`<li>${url(n.u)?`<a href="${url(n.u)}" target="_blank" rel="noopener">${esc(n.t)}</a>`:esc(n.t)}<small>${esc(n.o||"")}${n.d?` · ${esc(n.d.slice(5).replace("-","."))}`:""}</small></li>`).join("")}</ul>`;
+  }else h+=`<p class="scip" style="color:var(--mute)">이 종목은 뉴스 제목을 따로 받지 않아요. (조건 충족 종목·시가총액 상위만)</p>`;
+  h+=`<a class="scmore" href="${naverNews}" target="_blank" rel="noopener">네이버에서 최신 뉴스 더 보기 ›</a>`;
+  el.innerHTML=h;
 }
 function drawStock(){
   if(!SCRC){ if(!SCRC_P) SCRC_P=fetch(DATA+"screener_charts.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{ SCRC=j.series||{}; drawStock(); }).catch(()=>{ SCRC={}; drawStock(); }); return; }
@@ -1004,8 +1041,8 @@ function renderScreener(){
         <select class="scs" aria-label="정렬">${SCSORT.map(([k,l])=>`<option value="${k}"${k===SC.sort?" selected":""}>${l}</option>`).join("")}</select></div></div>
     <div class="scsum"><b>${rows.length}</b>종목${SC.cond.size?` · 켠 조건 ${SC.cond.size}개 모두 충족`:" · 조건을 켜면 걸러집니다"} · ${fmtDate(SCR.as_of)} 기준</div>
     <div class="sclist">${list||`<div class="empty">조건을 모두 충족하는 종목이 없습니다. 조건을 줄여 보세요.</div>`}</div>
-    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 이 500종목 안 순위 · RSI = 14일(와일더 방식) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
-  if(SC.open) drawStock();
+    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 이 500종목 안 순위 · RSI = 14일(와일더 방식) · 기업 소개: KRX KIND 상장법인목록·Yahoo Finance · 뉴스: 네이버 금융(제목·링크만, 하루 한 번) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
+  if(SC.open){ drawStock(); drawInfo(); }
 }
 document.addEventListener("click",e=>{
   const box=e.target.closest("#scrBox"); if(!box) return;

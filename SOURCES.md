@@ -162,7 +162,13 @@
 - 시가총액 순위 `/api/stocks/marketValue/all?page=&pageSize=100` (보통주만: ETF·ETN·우선주·스팩 제외), 업종 이름 `/api/stocks/industry`
 - 종목별: 일별 시세 `/price?pageSize=60&page=1,2`(한 번에 최대 60일, 80은 HTTP 400), 투자자별 순매매 `/trend?pageSize=10`,
   목표주가 평균·업종 `/integration`(consensusInfo.priceTargetMean), 올해 영업이익 컨센서스 `/finance/annual`
-- 500종목 × 5요청 ≈ 70초. 하루 두 번(아침·오후 첫 실행, config screener.min_hours)만 받음
+- 500종목 × 5요청 ≈ 70초. 하루 한 번(한국 장 마감 15:30 후, 코스피에 새 거래일 자료가 있을 때, config screener.after)만 받음
 - 컨센서스 상향: 목표가·이익 추정치가 바뀐 날만 `screener_history.json`에 쌓아 최대 31일 전과 비교 (2026-12-03부터 기록)
 - KRX(pykrx)는 이제 KRX 계정 로그인이 필요해 사용하지 않음
 
+### 스크리너 종목 기업 소개·뉴스 (`collectors/stockinfo.py` → `docs/data/screener_info.json`, 2026-12-17)
+- 기업 소개: **KRX KIND 상장법인목록** `kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13` (EUC-KR HTML 표, 요청 1번에 전 종목: 업종·주요제품·상장일·대표자·홈페이지)
+- 영문 사업 개요: **Yahoo Finance** `longBusinessSummary` (yfinance). 잘 안 바뀌어 없거나 180일 지난 종목만 다시 받음
+- 뉴스: **네이버 금융** `m.stock.naver.com/api/news/stock/{코드}?pageSize=5&page=1` → **제목·언론사·시각·링크만 저장** (기사 본문 저장·게시 금지). 조건 충족 종목 + 시가총액 상위 100종목, 하루 한 번(스크리너와 함께)
+- 확인했지만 못 쓴 것: 네이버 integration `description`은 일반 종목에서 null, 모바일 `front-api/stock/domestic/overview`는 404, 네이버 기업개요 원천(WiseReport)은 GitHub 서버 접속 차단
+- 개인 참고용 사이트 결정(2026-11-10)에 따른 제3자 자료. 끄기: config `screener.info.enabled: false`

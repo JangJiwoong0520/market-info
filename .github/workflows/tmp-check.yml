@@ -11,29 +11,20 @@ jobs:
       - name: naver check
         run: |
           python - <<'PY'
-          import re, json, requests, sys
+          import requests, sys
           sys.path.insert(0, ".")
           from collectors.earnings import BROWSER
-          html = requests.get("https://m.stock.naver.com/domestic/stock/005930/total", headers=BROWSER, timeout=20).text
-          srcs = sorted(set(re.findall(r'src="([^"]+\.js)"', html)))
-          for s in srcs:
-              u = s if s.startswith("http") else "https://m.stock.naver.com" + s
+          F = "https://m.stock.naver.com/front-api/stock/domestic/overview"
+          for q in ["code=005930.KS", "code=KR7005930003", "code=005930&lang=ko", "code=A005930", "code=005930&type=stock", "code=035720", "code=000660"]:
               try:
-                  js = requests.get(u, headers=BROWSER, timeout=20).text
-              except Exception:
-                  continue
-              for m in re.finditer(r'stock/domestic/overview', js):
-                  print("CTX", js[max(0, m.start()-300): m.end()+300].replace("\n", " "))
-              for m in re.finditer(r'front-api|frontApi|FRONT_API', js):
-                  print("BASE", js[max(0, m.start()-80): m.end()+120].replace("\n", " "))
-                  break
-          for u in ["https://m.stock.naver.com/front-api/stock/domestic/overview?code=005930",
-                    "https://m.stock.naver.com/front-api/stock/domestic/overview?itemCode=005930",
-                    "https://m.stock.naver.com/api/stock/domestic/overview?code=005930",
-                    "https://m.stock.naver.com/front-api/stock/summary?code=005930"]:
-              try:
-                  r = requests.get(u, headers=BROWSER, timeout=20)
-                  print("==", u, r.status_code, r.text[:1200].replace("\n", " "))
+                  r = requests.get(f"{F}?{q}", headers=dict(BROWSER, Referer="https://m.stock.naver.com/domestic/stock/005930/total"), timeout=20)
+                  print("==", q, r.status_code, r.text[:1500].replace("\n", " "))
               except Exception as e:
-                  print("==", u, "ERR", e)
+                  print("==", q, "ERR", e)
+          for u in ["https://navercomp.wisereport.co.kr/robots.txt", "https://m.stock.naver.com/robots.txt"]:
+              r = requests.get(u, headers=BROWSER, timeout=20); print("ROBOTS", u, r.status_code, r.text[:400].replace("\n", " | "))
+          r = requests.get("https://navercomp.wisereport.co.kr/v2/company/c1010001.aspx?cmp_cd=005930", headers=BROWSER, timeout=20)
+          import re
+          m = re.search(r'(기업개요.{0,1500})', re.sub(r"\s+", " ", r.text))
+          print("WISE", r.status_code, (m.group(1) if m else r.text[:300])[:1500])
           PY

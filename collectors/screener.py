@@ -13,6 +13,12 @@
   52주 신고가(마지막 거래일 고가가 52주 최고가에 닿음 — 네이버 totalInfos highPriceOf52Weeks)
   N일 신고가 돌파(종가 > 직전 N거래일 장중 최고가) / 거래대금 상위 N(종가×거래량 근사, 이 500종목 안 순위)
   과열·침체(RSI 14일, 와일더 방식: 70 이상 / 30 이하)
+  ★ 밀리어네어 원칙(2026-12-20, 사용자가 좋아하는 트레이더 조언을 조건으로, config screener.millionaire) — 5개 모두 충족
+    추세: 종가 > 50일선, 50일선 상승(10거래일 전보다 높음), 5일 > 20일 > 50일선
+    돌파: 최근 5거래일 안에 20일 신고가 돌파(종가 > 직전 20일 장중 최고가) 또는 52주 고가 -5% 이내
+    거래량: 20일 평균 거래량 ≥ 60일 평균 × 1.2
+    주도 업종: 이 500종목 안 업종(3종목 이상)별 20일·60일 수익률 중앙값 순위 평균 상위 6개
+    대장주: 업종 안 20일 평균 거래대금 1·2위 + 60일 수익률이 업종 중앙값 이상
   ※ '충족 개수'(score)는 매수 쪽 신호만 센다: 외국인·기관 연속, 컨센서스 상향, 정배열, 거래량, 52주·N일 신고가
 """
 from __future__ import annotations
@@ -21,7 +27,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
-from statistics import mean
+from statistics import mean, median
 
 from .common import CollectorError, get, to_float
 
@@ -155,6 +161,15 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
     bo = cfg.get("breakout_days", 20)
     prior = highs[-bo - 1:-1]                                        # 직전 N거래일 (오늘 제외)
     rsi = _rsi(c, cfg.get("rsi_days", 14))
+    # 밀리어네어 원칙: 종목 하나로 판단하는 3가지 (주도 업종·대장주는 collect()에서 전 종목을 비교해 판단)
+    mc = cfg.get("millionaire") or {}
+    L, rd = mc.get("ma_long", 50), mc.get("rising_days", 10)
+    ma5, maL, maLp = _ma(c, 5, last), _ma(c, L, last), _ma(c, L, last - rd)
+    bk, bw = mc.get("breakout_days", 20), mc.get("breakout_within", 5)
+    bo_recent = any(c[i] > max(highs[i - bk:i]) for i in range(max(bk, last - bw + 1), last + 1))
+    vs, vl = mc.get("vol_short", 20), mc.get("vol_long", 60)
+    vtr = round(mean(v[-vs:]) / mean(v[-vl:]), 2) if len(v) >= vl and mean(v[-vl:]) > 0 else None
+    h52 = round((c[-1] / hi52 - 1) * 100, 1) if hi52 else None
     n = cfg.get("streak_days", 5)
     flags = {
         "fo": fs >= n and os_ >= n,                                   # 외국인·기관 동시 N일 연속
@@ -170,6 +185,9 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
         "hot": rsi is not None and rsi >= cfg.get("rsi_hot", 70),
         "cold": rsi is not None and rsi <= cfg.get("rsi_cold", 30),
         "tv": False,                                                  # 거래대금 상위: 전 종목 순위를 매긴 뒤 collect()에서
+        "mt": bool(maL and maLp and ma5 and ma20 and c[-1] > maL > maLp and ma5 > ma20 > maL),   # 밀리어네어: 추세
+        "mb": bool(bo_recent or (h52 is not None and h52 >= -mc.get("near_high", 5))),               # 밀리어네어: 돌파
+        "mv": vtr is not None and vtr >= mc.get("vol_ratio", 1.2),                                    # 밀리어네어: 거래량
     }
     return {"c": x["code"], "n": x["name"], "m": x["mkt"], "cap": x["cap"], "px": c[-1], "ch": x["rows"][-1]["ch"],
             "d": x["rows"][-1]["d"], "fs": fs, "os": os_, "f5": f5, "o5": o5,
@@ -177,8 +195,10 @@ def analyze(x: dict, cfg: dict, hist: list[list], today: str) -> dict:
             "up": round((x["target"] / c[-1] - 1) * 100, 1) if x["target"] and c[-1] else None,
             "al": align_days, "d20": round((c[-1] / ma20 - 1) * 100, 1) if ma20 else None, "vr": vr,
             "r5": ret(5), "r20": ret(20), "r60": ret(60), "k": flags,
-            "hi52": hi52, "h52": round((c[-1] / hi52 - 1) * 100, 1) if hi52 else None,   # 52주 최고가 대비
+            "hi52": hi52, "h52": h52,                                     # 52주 최고가 대비
             "rsi": rsi, "tv": round(c[-1] * v[-1] / 1e8),                # 거래대금(억원, 종가×거래량 근사)
+            "d50": round((c[-1] / maL - 1) * 100, 1) if maL else None, "vtr": vtr,   # 50일선 이격, 거래량 추세(20일÷60일)
+            "tv20": round(sum(c[i] * v[i] for i in range(last - 19, last + 1)) / 20 / 1e8) if last >= 19 else None,
             "score": sum(flags[k] for k in ("f", "o", "cu", "al", "vx", "nh", "bo"))}
 
 
@@ -226,18 +246,48 @@ def collect(cfg: dict, hist: dict) -> tuple[dict, dict, dict]:
     for i, r in enumerate(sorted(rows, key=lambda r: -r["tv"]), 1):  # 거래대금 순위 (이 500종목 안)
         r["tvr"] = i
         r["k"]["tv"] = i <= cfg.get("turnover_top", 50)
+    mil_sectors = millionaire(rows, cfg.get("millionaire") or {})
     rows.sort(key=lambda r: (-r["score"], -(r["cap"] or 0)))
-    # 차트(누르면 펼침)용 가격: 조건을 2개 이상 충족한 상위 80종목만 (저장소 용량)
+    # 차트(누르면 펼침)용 가격: 조건을 2개 이상 충족한 상위 80종목 + 밀리어네어 원칙 종목 (저장소 용량)
     charts = {}
-    for r in [r for r in rows if r["score"] >= 2][:80]:
+    for r in [r for r in rows if r["score"] >= 2][:80] + [r for r in rows if r["k"].get("mil") and r["score"] < 2]:
         x = next(x for x in ok if x["code"] == r["c"])
         q = x["rows"][-120:]                              # 60일 차트 + 60일 이평 계산분
         charts[r["c"]] = {"d": [z["d"] for z in q], "c": [z["c"] for z in q], "v": [z["v"] for z in q]}
-    log.info("  ✓ 스크리너 %d종목 (실패 %d) · 기준일 %s · 조건 2개↑ %d종목", len(rows), fail, today,
-             sum(1 for r in rows if r["score"] >= 2))
-    return {"as_of": today, "count": len(rows), "failed": fail, "rows": rows,
-            "rules": {k: cfg.get(k) for k in ("streak_days", "volume_mult", "align_new_days", "consensus_lookback",
-                                              "breakout_days", "turnover_top", "rsi_days", "rsi_hot", "rsi_cold")}}, charts, hist
+    log.info("  ✓ 스크리너 %d종목 (실패 %d) · 기준일 %s · 조건 2개↑ %d종목 · 밀리어네어 원칙 %d종목", len(rows), fail, today,
+             sum(1 for r in rows if r["score"] >= 2), sum(1 for r in rows if r["k"].get("mil")))
+    return {"as_of": today, "count": len(rows), "failed": fail, "rows": rows, "mil_sectors": mil_sectors,
+            "rules": {**{k: cfg.get(k) for k in ("streak_days", "volume_mult", "align_new_days", "consensus_lookback",
+                                                 "breakout_days", "turnover_top", "rsi_days", "rsi_hot", "rsi_cold")},
+                      "millionaire": cfg.get("millionaire") or {}}}, charts, hist
+
+
+def millionaire(rows: list[dict], mc: dict) -> list[list]:
+    """밀리어네어 원칙의 주도 업종·대장주 판단 + 5개 모두 충족(mil) 표시. 반환: 업종 순위 상위 [업종, 20일 중앙값, 60일 중앙값, 종목 수]."""
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        if r["ind"] != "기타" and r["r20"] is not None and r["r60"] is not None:
+            groups.setdefault(r["ind"], []).append(r)
+    sec = [(k, median(x["r20"] for x in g), median(x["r60"] for x in g), len(g))
+           for k, g in groups.items() if len(g) >= mc.get("min_sector_size", 3)]
+    o20 = {s[0]: i for i, s in enumerate(sorted(sec, key=lambda s: -s[1]))}
+    o60 = {s[0]: i for i, s in enumerate(sorted(sec, key=lambda s: -s[2]))}
+    ranked = sorted(sec, key=lambda s: ((o20[s[0]] + o60[s[0]]) / 2, -s[1]))   # 20일·60일 순위 평균
+    srank = {s[0]: i + 1 for i, s in enumerate(ranked)}
+    lead = set()
+    for k, g in groups.items():                       # 대장주: 20일 평균 거래대금 상위 + 60일 수익률 업종 중앙값 이상
+        med = median(x["r60"] for x in g)
+        for x in sorted(g, key=lambda x: -(x.get("tv20") or 0))[: mc.get("leaders_per_sector", 2)]:
+            if x["r60"] >= med:
+                lead.add(x["c"])
+    topn = mc.get("top_sectors", 6)
+    for r in rows:
+        k = r["k"]
+        r["srank"] = srank.get(r["ind"])
+        k["ms"] = bool(r["srank"] and r["srank"] <= topn)
+        k["ml"] = r["c"] in lead
+        k["mil"] = all(k.get(x) for x in ("mt", "mb", "mv", "ms", "ml"))
+    return [[s[0], round(s[1], 1), round(s[2], 1), s[3]] for s in ranked[:topn]]
 
 
 def _safe(fn, s):

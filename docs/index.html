@@ -350,6 +350,16 @@ footer .disc{margin-top:10px;color:var(--sub);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font:inherit;font-size:13px;font-weight:600;color:var(--sub);background:var(--panel2);border:1px solid transparent;border-radius:999px;padding:6px 11px;cursor:pointer}
 .chip.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
+.chip.mil{color:var(--tx);font-weight:800;border-color:var(--bd)}
+.chip.mil.on{color:#fff;background:var(--acc);border-color:var(--acc)}
+.milbox{margin:10px 0 2px;padding:12px 13px;background:var(--panel2);border-radius:14px;font-size:13px;line-height:1.6;color:var(--sub)}
+.milbox b{color:var(--tx)}
+.milbox ol{margin:6px 0 0;padding-left:18px}.milbox li{margin:2px 0}
+.milbox .sec{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.milbox .sec span{background:var(--panel);border-radius:8px;padding:2px 8px;font-size:12.5px;color:var(--tx)}
+.milbox .sec small{color:var(--mute)}
+.milbox .hold{margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:12.5px}
+.bd.mil{color:#fff;background:var(--acc)}
 .scrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
 .scrow .per{margin-left:0}
 .scs{font:inherit;font-size:13px;font-weight:700;color:var(--tx);background:var(--seg);border:0;border-radius:12px;padding:8px 10px}
@@ -954,16 +964,29 @@ document.addEventListener("click",e=>{
 // ── 국내주식 스크리너 ──
 const SC={cond:new Set(lsGet("sc_cond",[])), mkt:lsGet("sc_mkt","all"), sort:lsGet("sc_sort","score"), view:lsGet("sc_view","rank"), lim:50, open:""};
 function scConds(){ const r=(SCR&&SCR.rules)||{}, n=r.streak_days||5;
-  return [["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`],["nh","52주 신고가"],["bo",`${r.breakout_days||20}일 신고가 돌파`],
+  return [["mil","★ 밀리어네어 원칙"],["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`],["nh","52주 신고가"],["bo",`${r.breakout_days||20}일 신고가 돌파`],
     ["tv",`거래대금 상위 ${r.turnover_top||50}`],["hot",`과열 (RSI ${r.rsi_hot||70}↑)`],["cold",`침체 (RSI ${r.rsi_cold||30}↓)`]]; }
 const SCSORT=[["score","충족 많은 순"],["ch","등락률"],["up","상승여력"],["f5","외국인 5일"],["o5","기관 5일"],["vr","거래량 배수"],["tv","거래대금"],["h52","52주 고가 근접"],["rsi","RSI 높은 순"],["-rsi","RSI 낮은 순"],["cap","시가총액"]];
+// ★ 밀리어네어 원칙: 켜면 조건 설명·오늘의 주도 업종·보유 원칙을 보여 줌 (설정값은 config.yaml screener.millionaire)
+function milBox(){
+  const m=(SCR.rules||{}).millionaire||{}, L=m.ma_long||50;
+  const sec=(SCR.mil_sectors||[]).map((s,i)=>`<span>${i+1}. ${esc(s[0])} <small>20일 ${pct(s[1])} · 60일 ${pct(s[2])}</small></span>`).join("");
+  return `<div class="milbox"><b>★ 밀리어네어 원칙</b> — 아래 5가지를 모두 충족한 종목
+    <ol><li><b>추세</b>: 종가가 ${L}일선 위, ${L}일선 상승 중, 5일 > 20일 > ${L}일선 정배열</li>
+    <li><b>돌파</b>: 최근 ${m.breakout_within||5}거래일 안에 ${m.breakout_days||20}일 신고가 돌파, 또는 52주 고가 -${m.near_high||5}% 이내 (저점 매수 X)</li>
+    <li><b>거래량</b>: 최근 ${m.vol_short||20}일 평균 거래량이 ${m.vol_long||60}일 평균의 ${m.vol_ratio||1.2}배 이상</li>
+    <li><b>주도 업종</b>: 업종별 20일·60일 수익률 순위 상위 ${m.top_sectors||6}개${sec?`<div class="sec">${sec}</div>`:""}</li>
+    <li><b>대장주</b>: 업종 안 20일 평균 거래대금 ${m.leaders_per_sector||2}위 이내 + 60일 수익률이 업종 중간 이상</li></ol>
+    <div class="hold"><b>보유 원칙</b> · ${L}일선 이탈 시 정리·비중 축소 · 수익 50% 넘으면 원금 회수 · 감정 배제, 예측 말고 추세 추종<br>대주주 지분 매각 공시·분식회계 이슈는 걸러지지 않으니 직접 확인하세요.</div></div>`;
+}
 function scBadges(r){
   const b=[], k=r.k||{}, n=(SCR.rules||{}).streak_days||5;
+  const mil=k.mil?`<span class="bd mil">★ 밀리어네어</span>`:"";
   if(r.fs>=n) b.push(`외인 ${r.fs}일`); if(r.os>=n) b.push(`기관 ${r.os}일`);
   if(k.cu) b.push("컨센↑"); if(k.an) b.push(`정배열 전환`); else if(k.al) b.push(`정배열 ${r.al}일`);
   if(k.vx) b.push(`거래량 ${fmt(r.vr,1)}배`); if(k.nh) b.push("52주 신고가"); else if(k.bo) b.push(`${(SCR.rules||{}).breakout_days||20}일 신고가`);
   if(k.tv) b.push(`거래대금 ${r.tvr}위`); if(k.hot) b.push(`RSI ${fmt(r.rsi,0)} 과열`); if(k.cold) b.push(`RSI ${fmt(r.rsi,0)} 침체`);
-  return b.map(x=>`<span class="bd">${esc(x)}</span>`).join("");
+  return mil+b.map(x=>`<span class="bd">${esc(x)}</span>`).join("");
 }
 function scRow(r){
   const open=SC.open===r.c;
@@ -979,6 +1002,7 @@ function scDetail(r){
     ["정배열",r.al?`${r.al}일째`:"아님",""],["20일선 이격",pct(r.d20),dir(r.d20)],["거래량 배수",r.vr==null?"–":`${fmt(r.vr,1)}배`,""],
     ["5일",pct(r.r5),dir(r.r5)],["20일",pct(r.r20),dir(r.r20)],["60일",pct(r.r60),dir(r.r60)],
     ["52주 최고가",r.hi52?n0(r.hi52):"–",""],["52주 고가 대비",r.h52==null?"–":pct(r.h52),dir(r.h52)],["시가총액",r.cap?fmt(r.cap/10000,1)+"조":"–",""],
+    ["50일선 이격",r.d50==null?"–":pct(r.d50),dir(r.d50)],["거래량 추세",r.vtr==null?"–":`${fmt(r.vtr,2)}배`,""],["업종 강도",r.srank?`${r.srank}위`:"–",""],
     ["RSI(14)",r.rsi==null?"–":fmt(r.rsi,1),r.rsi==null?"":r.rsi>=((SCR.rules||{}).rsi_hot||70)?"up":r.rsi<=((SCR.rules||{}).rsi_cold||30)?"dn":""],["거래대금",r.tv==null?"–":`${n0(r.tv)}억`,""],["거래대금 순위",r.tvr?`${r.tvr}위`:"–",""]];
   return `<div class="scd"><div class="scg">${g.map(([l,v,c])=>`<div><span class="l">${l}</span><span class="v ${c}">${v}</span></div>`).join("")}</div>
     <div class="cv sccv" id="sccv"><div class="msg">차트 불러오는 중…</div></div>
@@ -1035,13 +1059,13 @@ function renderScreener(){
     list=rows.slice(0,SC.lim).map(scRow).join("")+(rows.length>SC.lim?`<button type="button" class="emore" data-more="1">더 보기 (${rows.length-SC.lim}종목 더)</button>`:"");
   }
   box.innerHTML=`<div class="sc">
-    <div class="scf"><div class="chips">${scConds().map(([k,l])=>`<button type="button" class="chip${SC.cond.has(k)?" on":""}" data-cond="${k}" aria-pressed="${SC.cond.has(k)}">${esc(l)}</button>`).join("")}</div>
+    <div class="scf"><div class="chips">${scConds().map(([k,l])=>`<button type="button" class="chip${k==="mil"?" mil":""}${SC.cond.has(k)?" on":""}" data-cond="${k}" aria-pressed="${SC.cond.has(k)}">${esc(l)}</button>`).join("")}</div>${SC.cond.has("mil")?milBox():""}
       <div class="scrow"><div class="per" role="group" aria-label="시장">${[["all","전체"],["코스피","코스피"],["코스닥","코스닥"]].map(([k,l])=>`<button type="button" data-mkt="${k}" class="${k===SC.mkt?"on":""}">${l}</button>`).join("")}</div>
         <div class="per" role="group" aria-label="보기">${[["rank","전체 순위"],["ind","업종별"]].map(([k,l])=>`<button type="button" data-view="${k}" class="${k===SC.view?"on":""}">${l}</button>`).join("")}</div>
         <select class="scs" aria-label="정렬">${SCSORT.map(([k,l])=>`<option value="${k}"${k===SC.sort?" selected":""}>${l}</option>`).join("")}</select></div></div>
     <div class="scsum"><b>${rows.length}</b>종목${SC.cond.size?` · 켠 조건 ${SC.cond.size}개 모두 충족`:" · 조건을 켜면 걸러집니다"} · ${fmtDate(SCR.as_of)} 기준</div>
     <div class="sclist">${list||`<div class="empty">조건을 모두 충족하는 종목이 없습니다. 조건을 줄여 보세요.</div>`}</div>
-    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 이 500종목 안 순위 · RSI = 14일(와일더 방식) · 기업 소개: KRX KIND 상장법인목록·Yahoo Finance · 뉴스: 네이버 금융(제목·링크만, 하루 한 번) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
+    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 이 500종목 안 순위 · RSI = 14일(와일더 방식) · ★ 밀리어네어 원칙 = 추세(50일선)·돌파·거래량 증가·주도 업종·대장주 5개 모두 충족(업종 비교는 이 500종목 안, 네이버 업종 기준) · 기업 소개: KRX KIND 상장법인목록·Yahoo Finance · 뉴스: 네이버 금융(제목·링크만, 하루 한 번) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
   if(SC.open){ drawStock(); drawInfo(); }
 }
 document.addEventListener("click",e=>{

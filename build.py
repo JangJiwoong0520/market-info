@@ -424,16 +424,31 @@ def main() -> int:
             log.info("비공개 전환 → 삭제: %s", i["id"])
 
     objs, failed, done = {}, [], 0
+    # 출처 서버에 접속 자체가 안 되면(연결 오류, 재시도 후에도) 같은 출처의 나머지 지표는 이번 실행에서 건너뜀
+    # ※ 2026-12-22 06:10: 관세청(data.go.kr) 접속 불가 → 품목마다 6분씩 기다리다 30분 제한에 걸려 실행 전체가 취소됨
+    down: dict[str, str] = {}
     for ind in inds:
         if ind["source"] == "derived":
             continue
         if only and ind["id"] not in only:
             objs[ind["id"]] = read_json(ind["id"]) or {}
             continue
+        if ind["source"] in down:
+            old = read_json(ind["id"]) or {}
+            err = f"{down[ind['source']]} (같은 출처 접속 실패로 이번엔 건너뜀)"
+            if old:
+                old.update({"status": "stale", "error": err[:200], "checked_at": now_kst()})
+                write_json(ind["id"], old)
+            objs[ind["id"]] = old or {"id": ind["id"], "status": "failed", "error": err[:200], "series": []}
+            failed.append({"id": ind["id"], "name": ind["name"], "error": err[:200]})
+            log.warning("  ✗ %s 건너뜀: %s 접속 불가", ind["id"], ind["source"])
+            continue
         log.info("수집: %-12s (%s)", ind["id"], ind["source"])
         done += 1
         obj, err = collect_one(ind, cfg, args.full)
         objs[ind["id"]] = obj
+        if err and "연결 오류" in err:
+            down[ind["source"]] = err[:150]
         if err:
             failed.append({"id": ind["id"], "name": ind["name"], "error": err[:200]})
             log.warning("  ✗ 실패: %s", err[:200])

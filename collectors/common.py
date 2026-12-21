@@ -27,7 +27,8 @@ def get(url: str, params: dict | None = None, timeout: int = 60, retries: int = 
     last = ""
     for i in range(retries + 1):
         try:
-            r = _session.get(url, params=params, timeout=timeout, headers=headers)
+            # 접속(connect)은 15초까지만 기다림 — 서버가 아예 안 받을 때 시도마다 timeout(기본 60초)씩 버리지 않게 (2026-12-22)
+            r = _session.get(url, params=params, timeout=(min(15, timeout), timeout), headers=headers)
         except requests.RequestException as e:
             last = f"연결 오류 {type(e).__name__}"
         else:

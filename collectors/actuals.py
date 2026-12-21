@@ -130,11 +130,21 @@ def _clean(v: str) -> str:
     return "" if v in ("", "-") else v
 
 
+_nq_down: list[str] = []      # 이번 실행에서 Nasdaq 접속이 안 되면 나머지 조회는 바로 건너뜀 (2026-12-22: 시간 초과가 여러 번 반복돼 4분 낭비)
+
+
 def _nq_rows(q: str) -> list[dict]:
     if q not in _nq:
+        if _nq_down:
+            raise RuntimeError(f"Nasdaq 접속 불가로 건너뜀 ({_nq_down[0]})")
         from .earnings import BROWSER                    # 실적발표(Nasdaq)와 같은 머리글
         h = dict(BROWSER, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/")
-        j = get(NASDAQ_ECON.format(d=q), headers=h, retries=1, timeout=30).json()
+        try:
+            j = get(NASDAQ_ECON.format(d=q), headers=h, retries=1, timeout=30).json()
+        except Exception as e:  # noqa: BLE001
+            if "연결 오류" in str(e):
+                _nq_down.append(str(e)[-40:])
+            raise
         rows = ((j.get("data") or {}).get("rows")) or []
         _nq[q] = [{k: _clean(r.get(k)) for k in ("gmt", "eventName", "actual", "consensus", "previous")}
                   for r in rows if (r.get("country") or "") == "United States"]

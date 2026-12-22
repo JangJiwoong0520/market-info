@@ -400,6 +400,7 @@ def freeze_past(events: list[dict], old_events: list[dict], now: datetime, week_
             if any((o["date"], f.get("key") or f.get("name")) in ff_now for f in (o.get("ff") or [])):
                 continue                                  # 같은 발표가 다른 이름 줄로 이미 있음
             events.append(o)
+            seen.add((o["date"], o["event"]))             # 지난번 '이번 주'와 '앞으로' 목록에 같은 일정이 둘 다 있어 두 번 붙던 것 방지 (2026-12-22)
     events.sort(key=lambda e: (e["date"], e.get("time") or "99:99"))
     return events
 
@@ -526,6 +527,12 @@ def main() -> int:
     else:
         prev_week = []
     if prev_week:
+        uniq = {}
+        for e in prev_week:                               # 같은 일정 중복 제거 (실제치가 있는 쪽 우선)
+            k = (e["date"], e.get("time"), e["event"])
+            if k not in uniq or (not any(f.get("act") for f in uniq[k].get("ff") or []) and any(f.get("act") for f in e.get("ff") or [])):
+                uniq[k] = e
+        prev_week = sorted(uniq.values(), key=lambda e: (e["date"], e.get("time") or "99:99"))
         n_late = fill_late_actuals(prev_week, inds, objs, now)
         if rules:
             try:

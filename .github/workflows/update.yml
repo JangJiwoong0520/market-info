@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main              # 실행이 만들어진 시점이 아니라 지금의 최신 데이터로 (앞 실행이 방금 저장한 걸 보게)
 
       - name: 최근 업데이트 확인 (GitHub 예비 실행만)
         id: fresh
@@ -79,6 +81,11 @@ jobs:
             echo "변경 없음"
           else
             git commit -m "데이터 업데이트 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M') KST"
-            git pull --rebase origin main
+            if ! git pull --rebase origin main; then
+              # 다른 실행이 그사이 같은 데이터 파일을 먼저 저장함 → 이번 결과는 버리고 정상 종료 (2026-12-22)
+              git rebase --abort
+              echo "다른 실행이 먼저 저장해서 이번 결과는 저장하지 않음"
+              exit 0
+            fi
             git push
           fi

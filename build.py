@@ -504,8 +504,8 @@ def main() -> int:
     rules = cfg.get("calendar_actuals") or {}
     if rules:                                              # 발표된 美 지표의 실제치 (FRED에서 계산)
         try:
-            n_act, act_err = actuals.attach(events, rules, now)
-            log.info("  ✓ 실제치 %d건 (FRED·Nasdaq)", n_act)
+            n_act, act_err = actuals.attach(events, rules, now, tuple(cfg.get("calendar_actuals_fallback") or ["yahoo"]))
+            log.info("  ✓ 실제치 %d건 (FRED·보조 출처)", n_act)
             for e in act_err:
                 failed.append({"id": "actuals", "name": "일정 실제치", "error": mask(e)[:200]})
                 log.warning("  ✗ 실제치 %s", mask(e)[:200])
@@ -529,7 +529,7 @@ def main() -> int:
         n_late = fill_late_actuals(prev_week, inds, objs, now)
         if rules:
             try:
-                n_act, act_err = actuals.attach(prev_week, rules, now)
+                n_act, act_err = actuals.attach(prev_week, rules, now, tuple(cfg.get("calendar_actuals_fallback") or ["yahoo"]))
                 n_late += n_act
                 for e in act_err:
                     failed.append({"id": "actuals", "name": "일정 실제치(지난주)", "error": mask(e)[:200]})

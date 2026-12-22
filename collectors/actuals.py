@@ -16,7 +16,7 @@ from __future__ import annotations
 import html as html_lib
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .common import env_key, get, to_float
@@ -178,9 +178,81 @@ def nasdaq_actual(f: dict, et_day: str, et_time: str) -> str | None:
     return None
 
 
-def attach(events: list[dict], rules: dict, now: datetime, nasdaq: bool = True) -> tuple[int, list[str]]:
+# ── Yahoo Finance 경제지표 일정 (2026-12-22~ 기본 보조 출처: Nasdaq API가 GitHub 서버에서 며칠째 시간 초과) ──
+#   yfinance Calendars(start, end).get_economic_events_calendar(limit=100, offset=…)
+#   열: Region, Event Time(UTC), For, Actual, Expected, Last, Revised / 이름은 'U Mich Sentiment Final*', 'PPI exFood/Energy MM' 식
+#   ※ 지난 약 2주치만 조회됨 → 발표 직후 실행에서 채우는 용도
+_yh: dict[str, list[dict]] = {}
+_yh_down: list[str] = []
+YH_ALIAS = [("*", ""), ("m/m", "mm"), ("y/y", "yy"), ("q/q", "qq"), ("ex food/energy/tr", "supercore"), ("ex food/energy", "core"),
+            ("exfood/energy", "core"), ("final demand", "headline"), ("n-mfg", "services"), ("non-mfg", "services"), ("non-manufacturing", "services"),
+            ("mfg", "manufacturing"), ("u mich", "uom"), ("umich", "uom"), ("michigan", "uom"), ("final", "revised"),
+            ("1yr inf", "1y inflation expectations"), ("1-yr inf", "1y inflation expectations"),
+            ("5-yr inf", "5y inflation"), ("5yr inf", "5y inflation"), ("non-farm", "nonfarm"), ("payrolls", "employment change")]
+YH_STOP = {"the", "of", "index", "indx", "sa", "nsa", "consumer", "change", "chg", "rate"}
+YH_QUAL = {"core", "supercore", "prelim", "revised", "5y", "services", "manufacturing", "mm", "yy", "qq"}   # 다르면 다른 지표
+
+
+def _ytok(s: str) -> set[str]:
+    s = (s or "").lower()
+    for a, b in YH_ALIAS:
+        s = s.replace(a, b)
+    return {w for w in re.findall(r"[a-z0-9]+", s) if w not in YH_STOP}
+
+
+def _yh_rows(day: str) -> list[dict]:
+    if day not in _yh:
+        if _yh_down:
+            raise RuntimeError(f"Yahoo 경제지표 일정 접속 불가로 건너뜀 ({_yh_down[0]})")
+        try:
+            import pandas as pd
+            import yfinance as yf
+
+            d0 = date.fromisoformat(day)
+            cal = yf.Calendars(start=d0, end=d0 + timedelta(days=1))
+            rows = []
+            for off in range(0, 500, 100):
+                df = cal.get_economic_events_calendar(limit=100, offset=off)
+                if df is None or not len(df):
+                    break
+                for name, r in df.iterrows():
+                    if str(r.get("Region")) != "US" or pd.isna(r.get("Actual")):
+                        continue
+                    t = pd.Timestamp(r["Event Time"])
+                    rows.append({"name": str(name), "t": (t.tz_localize("UTC") if t.tzinfo is None else t).to_pydatetime(),
+                                 "actual": float(r["Actual"]), "last": float(r["Last"]) if pd.notna(r.get("Last")) else None})
+                if len(df) < 100:
+                    break
+        except Exception as e:  # noqa: BLE001
+            _yh_down.append(type(e).__name__)
+            raise
+        _yh[day] = rows
+    return _yh[day]
+
+
+def yahoo_actual(f: dict, et_day: str, et_time: str) -> str | None:
+    """발표 시각(±5분)이 같고 이름이 가장 비슷한 줄(이전 값이 같으면 우선)의 실제치를 예상치와 같은 글자 모양으로."""
+    t = datetime.strptime(f"{et_day} {et_time}", "%Y-%m-%d %H:%M").replace(tzinfo=ET).astimezone(timezone.utc)
+    rows = [r for r in _yh_rows(et_day) if abs((r["t"] - t).total_seconds()) <= 300]
+    if not rows:
+        return None
+    key = _ytok(f.get("key", ""))
+    like = f.get("fc") or f.get("prev") or ""
+    p, pv = parse_num(like), parse_num(f.get("prev") or "")
+    scale = MULT[p[2]] if p and p[2] in ("K", "M", "B", "T") else 1      # Yahoo는 표시 단위(천·백만) 그대로
+    same = lambda r: bool(pv and r["last"] is not None and abs(r["last"] * (MULT[pv[2]] if pv[2] in ("K", "M", "B", "T") else 1) - pv[0]) <= 0.051 * (MULT[pv[2]] if pv[2] in ("K", "M", "B", "T") else 1))
+    score = lambda r: len(key & _ytok(r["name"])) / max(1, len(key)) - 0.5 * len((_ytok(r["name"]) & YH_QUAL) - key)
+    pool = [r for r in rows if score(r) >= 0.5]
+    if not pool:
+        return None
+    best = max(pool, key=lambda r: (score(r), same(r), -len(_ytok(r["name"]) - key)))
+    log.info("  · 실제치 Yahoo %s %s → '%s' %s (이전 %s)", et_day, f.get("key"), best["name"], best["actual"], best["last"])
+    return fmt_like(best["actual"] * scale, like)
+
+
+def attach(events: list[dict], rules: dict, now: datetime, fallback: tuple = ("yahoo",)) -> tuple[int, list[str]]:
     """발표 시각이 지난 일정의 ForexFactory 항목(ff)에 실제치(act)·비교(vs)를 붙인다.
-    1) FRED로 계산(공식) → 2) 안 되면 Nasdaq 경제지표 일정의 실제치"""
+    1) FRED로 계산(공식) → 2) 안 되면 보조 출처(fallback 순서: yahoo, nasdaq)의 실제치"""
     n, errors = 0, []
     for ev in events:
         if not ev.get("ff") or ev.get("country") != "US":
@@ -205,18 +277,24 @@ def attach(events: list[dict], rules: dict, now: datetime, nasdaq: bool = True) 
                     errors.append(f"{f.get('key')}({src}): {e}")
             if v is not None:
                 f["act"] = fmt_like(v, f.get("fc") or f.get("prev") or "")
-            elif nasdaq:
-                try:
-                    a = nasdaq_actual(f, d, et_time)
-                except Exception as e:  # noqa: BLE001
-                    errors.append(f"{f.get('key')}(Nasdaq): {e}")
-                    a = None
+            else:
+                a = None
+                for fb in fallback:
+                    name, fn = {"yahoo": ("Yahoo", yahoo_actual), "nasdaq": ("Nasdaq", nasdaq_actual)}.get(fb, (None, None))
+                    if not fn:
+                        continue
+                    try:
+                        a = fn(f, d, et_time)
+                    except Exception as e:  # noqa: BLE001
+                        errors.append(f"{f.get('key')}({name}): {str(e)[:150]}")
+                        a = None
+                    if a:
+                        src = name
+                        break
                 if not a:
                     log.info("  · 실제치 아직 없음: %s %s", d, f.get("key"))
                     continue
-                f["act"], src = a, "Nasdaq"
-            else:
-                continue
+                f["act"] = a
             f["vs"] = compare(f["act"], f.get("fc", ""))
             f["act_src"] = src
             n += 1

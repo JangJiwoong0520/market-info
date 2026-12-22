@@ -94,7 +94,7 @@
 | 일정 컨센서스 | ForexFactory 이번 주 내보내기 | 발표 주간만 |
 | 국내 실적 일정 | KRX KIND IR 일정 (`irschedule.do`, method=searchIRScheduleSub, forward=searchirschedule_sub) | 실적·Earnings 제목만, 회사코드 5자리+0 = 종목코드 |
 | 국내 영업이익 컨센서스·전년 동기 | 네이버 `m.stock.naver.com/api/stock/{코드}/finance/quarter` (FnGuide) | 억원, isConsensus=Y 열 |
-| 미국 실적 일정·EPS 컨센서스 | Nasdaq `api.nasdaq.com/api/calendar/earnings?date=` | 시가총액 300억 달러 이상 |
+| 미국 실적 일정·EPS 컨센서스 | **Yahoo Finance** 실적 캘린더 (yfinance `Calendars.get_earnings_calendar`, 2026-12-22~). 이전: Nasdaq `api.nasdaq.com/api/calendar/earnings?date=` (GitHub 서버에서 며칠째 시간 초과로 교체, config `earnings.us_source`) | 시가총액 300억 달러 이상. Yahoo엔 전년 EPS·추정 수 없음 → 회계 분기 표시 |
 - 모두 `config.yaml`에서 끌 수 있음 (`public: false`, `calendar_auto.forexfactory: false`, `earnings.enabled: false`).
 
 ## 더 빠른 출처로 교체 (2026-11-10)
@@ -145,7 +145,12 @@
   → 관세청 카드와 섞지 않고 별도 표로 표시. 확정치(관세청 API)는 매월 10일 전후
 - 공개 게시: 정부 보도자료(공공저작물). 출처 표시
 
-## 주요 일정 실제치 보충 — Nasdaq 경제지표 일정 (2026-12-03 확인)
+## 주요 일정 실제치 보충 — Yahoo Finance 경제지표 일정 (2026-12-22~ 기본)
+- yfinance `Calendars(start, end).get_economic_events_calendar(limit=100, offset=…)` → Region, Event Time(UTC), Actual, Last 등
+- FRED에서 못 구한 실제치를 발표 시각(±5분)·이름(별칭 맞춤: U Mich→UoM, Final→Revised, exFood/Energy→Core 등)·이전 값으로 찾아 채움
+- 지난 약 2주치만 조회됨(발표 직후 실행에서 채우는 용도). Nasdaq이 다시 되면 config `calendar_actuals_fallback: [yahoo, nasdaq]`로 함께 사용 가능
+
+## (이전) 주요 일정 실제치 보충 — Nasdaq 경제지표 일정 (2026-12-03 확인, 2026-12-22부터 사용 안 함)
 - FRED에 없는 지표(ISM PMI: ISM이 2016년 FRED 제공 중단, 미시간대 심리 등)와 FRED가 아직 안 올린 지표의 실제치
 - `https://api.nasdaq.com/api/calendar/economicevents?date=YYYY-MM-DD` (실적발표 수집과 같은 접속 방식)
   열: gmt(실제로는 미 동부 시각), country, eventName, actual, consensus, previous

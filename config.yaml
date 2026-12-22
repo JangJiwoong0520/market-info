@@ -241,7 +241,8 @@ earnings:
   kr: true
   kr_max_consensus: 80   # 네이버 컨센서스 조회 최대 종목 수 (너무 많이 조회하지 않게)
   us: true
-  us_days: 14            # 미국: 오늘부터 며칠 (날짜마다 1회 조회)
+  us_days: 14            # 미국: 오늘부터 며칠
+  us_source: yahoo       # 미국 실적 일정 출처: yahoo (기본, 2026-12-22~) 또는 nasdaq
   us_min_cap_b: 30       # 미국: 시가총액 300억 달러 이상만
 
 # ── 주요 일정 ───────────────────────────────────────────────
@@ -287,6 +288,8 @@ calendar:
 # 주요 일정 '실제치' — ForexFactory 항목 제목(영문) → FRED 시리즈와 계산 방식 (collectors/actuals.py)
 #  calc: pct1 전월비 % / pct12 전년동월비 % / diff 전월 대비 증감 / level 값 그대로, scale: 단위 맞춤(천명 → 명 등)
 #  시리즈는 FRED 시리즈 페이지에서 제목·계절조정 여부 확인 (2026-11-14). 예상치(ForexFactory)와 같은 기준(계절조정 등)으로 맞춤
+# 실제치 보조 출처 (FRED에 없거나 FRED가 아직 안 올린 지표): yahoo(기본, 2026-12-22~), nasdaq — 순서대로 시도
+calendar_actuals_fallback: [yahoo]
 calendar_actuals:
   "CPI m/m":                     { series: CPIAUCSL, calc: pct1 }          # 계절조정
   "Core CPI m/m":                { series: CPILFESL, calc: pct1 }

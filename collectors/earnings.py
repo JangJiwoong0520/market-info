@@ -3,7 +3,11 @@
 국내: KRX KIND 'IR 일정' (기업설명회 일정 중 실적발표만) + 네이버 금융 분기 실적(FnGuide 컨센서스)
   - KIND: POST https://kind.krx.co.kr/corpgeneral/irschedule.do  method=searchIRScheduleSub, forward=searchirschedule_sub
   - 네이버: https://m.stock.naver.com/api/stock/{종목코드}/finance/quarter  (isConsensus=Y 열이 컨센서스, 단위 억원)
-미국: Nasdaq 실적 캘린더 https://api.nasdaq.com/api/calendar/earnings?date=YYYY-MM-DD (시가총액 기준으로 추림)
+미국: Yahoo Finance 실적 캘린더 (yfinance Calendars.get_earnings_calendar, 시가총액 기준으로 추림) — 기본
+      ※ 2026-12-22: Nasdaq API가 GitHub 서버에서 며칠째 시간 초과 → Yahoo로 교체 (config earnings.us_source: nasdaq 로 되돌릴 수 있음)
+      Yahoo 열: Company, Marketcap, Event Name("Q2 2027 Earnings Announcement"), Event Start Date(UTC), Timing(BMO/AMC), EPS Estimate
+      (Nasdaq에 있던 전년 동기 EPS·추정 애널리스트 수는 없음 → 화면엔 회계 분기 표시)
+      Nasdaq 실적 캘린더 https://api.nasdaq.com/api/calendar/earnings?date=YYYY-MM-DD
 """
 from __future__ import annotations
 
@@ -115,6 +119,42 @@ def us_schedule(start: date, end: date, min_cap: float) -> list[dict]:
     return sorted(out, key=lambda r: (r["date"], -r["cap_b"]))
 
 
+def us_schedule_yahoo(start: date, end: date, min_cap: float) -> list[dict]:
+    """Yahoo 실적 캘린더 (100건씩 나눠 받음). 날짜는 미국 동부 기준."""
+    import pandas as pd
+    import yfinance as yf
+
+    cal = yf.Calendars(start=start, end=end + timedelta(days=1))
+    frames = []
+    for off in range(0, 1000, 100):
+        df = cal.get_earnings_calendar(market_cap=min_cap, filter_most_active=False, limit=100, offset=off)
+        if df is None or not len(df):
+            break
+        frames.append(df)
+        if len(df) < 100:
+            break
+    if not frames:
+        return []
+    df = pd.concat(frames)
+    syms = set(df.index)
+    out, seen = [], set()
+    for sym, r in df.iterrows():
+        sym = str(sym)
+        if sym in seen or ("-" in sym and sym.split("-")[0] in syms):   # 같은 회사 다른 주식(BRK-B·PBR-A 등) 중복 제외
+            continue
+        seen.add(sym)
+        ts = pd.Timestamp(r["Event Start Date"])
+        ts = (ts.tz_localize("UTC") if ts.tzinfo is None else ts).tz_convert("America/New_York")
+        cap = float(r.get("Marketcap") or 0)
+        q = re.search(r"Q\d\s+\d{4}", str(r.get("Event Name") or ""))
+        eps = r.get("EPS Estimate")
+        out.append({"date": ts.date().isoformat(), "symbol": sym, "name": str(r.get("Company") or ""),
+                    "when": {"BMO": "개장 전", "AMC": "장 마감 후"}.get(str(r.get("Timing") or ""), ""),
+                    "cap_b": round(cap / 1e9, 1), "quarter": q.group(0) if q else "",
+                    "eps_cons": f"${float(eps):.2f}" if eps is not None and pd.notna(eps) else "", "eps_ly": "", "n_est": ""})
+    return sorted([r for r in out if start.isoformat() <= r["date"] <= end.isoformat()], key=lambda r: (r["date"], -r["cap_b"]))
+
+
 def collect(cfg: dict, today: date) -> tuple[dict, list[str]]:
     """반환: ({kr: [...], us: [...]}, 실패 메시지). 출처 하나가 실패해도 나머지는 그대로."""
     ec = cfg.get("earnings") or {}
@@ -134,7 +174,8 @@ def collect(cfg: dict, today: date) -> tuple[dict, list[str]]:
             errors.append(f"국내 실적 일정: {e}")
     if ec.get("us", True):
         try:
-            result["us"] = us_schedule(today, today + timedelta(days=int(ec.get("us_days", 14))), float(ec.get("us_min_cap_b", 30)) * 1e9)
+            fn = us_schedule if ec.get("us_source", "yahoo") == "nasdaq" else us_schedule_yahoo
+            result["us"] = fn(today, today + timedelta(days=int(ec.get("us_days", 14))), float(ec.get("us_min_cap_b", 30)) * 1e9)
         except Exception as e:  # noqa: BLE001
             errors.append(f"미국 실적 일정: {e}")
     return result, errors

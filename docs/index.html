@@ -1080,7 +1080,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{ if(e.target.matches("#scrBox .scs")){ SC.sort=e.target.value; lsSet("sc_sort",SC.sort); SC.lim=50; renderScreener(); } });
 
-// ── 실적발표 (국내 KIND+네이버 컨센서스 / 미국 Nasdaq) ──
+// ── 실적발표 (국내 KIND+네이버 컨센서스 / 미국 Yahoo Finance, 2026-12-22 전엔 Nasdaq) ──
 let EARN=null, earnTab="kr", earnAll=false;
 function loadEarnings(){
   fetch(DATA+"earnings.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{ if(!j) return; EARN=j; renderEarnings(); })
@@ -1094,19 +1094,20 @@ function renderEarnings(){
   const n0=v=>v==null?"–":fmt(v,0);
   let head, body="", last="";
   if(earnTab==="kr") head=`<tr><th>시간</th><th>회사 · 내용</th><th class="n">전년 동기<small>영업이익</small></th><th class="n">컨센서스<small>영업이익</small></th></tr>`;
-  else head=`<tr><th>시점</th><th>종목</th><th class="n">전년 EPS</th><th class="n">EPS 예상</th></tr>`;
+  const usQ=!(EARN.us||[]).some(r=>r.eps_ly);          // Yahoo엔 전년 EPS가 없어 회계 분기를 보여 줌
+  if(earnTab!=="kr") head=`<tr><th>시점</th><th>종목</th><th class="n">${usQ?"회계 분기":"전년 EPS"}</th><th class="n">EPS 예상</th></tr>`;
   rows.forEach(r=>{
     if(r.date!==last){ const d=new Date(r.date+"T00:00:00"); body+=`<tr class="day"><td colspan="4">${r.date.slice(5).replace("-",".")} (${W[d.getDay()]})${r.date===todayK?" · 오늘":""}${earnTab==="us"?" · 미국 날짜":""}</td></tr>`; last=r.date; }
     if(earnTab==="kr") body+=`<tr><td class="t">${esc(r.time||"–")}</td><td class="e">${r.market?`<span class="cty">${esc(r.market)}</span>`:""}<b>${esc(r.company)}</b><small class="sub2">${esc(r.title)}</small></td>`+
       `<td class="n">${n0(r.op_ly)}</td><td class="n">${n0(r.op_cons)}${r.quarter?`<small>${esc(r.quarter)}</small>`:""}</td></tr>`;
     else body+=`<tr><td class="t">${esc(r.when||"–")}<small>${r.when==="개장 전"?"한국 밤":r.when==="장 마감 후"?"한국 다음날 새벽":""}</small></td>`+
       `<td class="e"><b>${esc(r.symbol)}</b><small class="sub2">${esc(r.name)} · 시총 ${fmt(r.cap_b,0)}B$</small></td>`+
-      `<td class="n">${esc(r.eps_ly||"–")}</td><td class="n">${esc(r.eps_cons||"–")}${/^\d+$/.test(r.n_est||"")?`<small>${esc(r.n_est)}명</small>`:""}</td></tr>`;
+      `<td class="n">${esc((usQ?r.quarter:r.eps_ly)||"–")}</td><td class="n">${esc(r.eps_cons||"–")}${/^\d+$/.test(r.n_est||"")?`<small>${esc(r.n_est)}명</small>`:""}</td></tr>`;
   });
   const more=all.length>rows.length?`<button type="button" class="emore" data-more="1">더 보기 (${all.length-rows.length}건 더 · ${earnAll?"":"앞으로 "+(earnTab==="kr"?"3주":"2주")})</button>`:(earnAll&&all.length?`<button type="button" class="emore" data-more="0">이번 주만 보기</button>`:"");
   box.innerHTML=`<div class="etabs" role="tablist">${["kr","us"].map(t=>`<button type="button" role="tab" data-t="${t}" aria-selected="${t===earnTab}" class="${t===earnTab?"on":""}">${t==="kr"?"국내":"미국"} <small>${(EARN[t]||[]).length}건</small></button>`).join("")}</div>`+
     (rows.length?`<table><thead>${head}</thead><tbody>${body}</tbody></table>`:`<div class="empty">앞으로 7일 안에 일정이 없습니다</div>`)+more+
-    `<div class="calnote">${earnTab==="kr"?"KRX KIND 기업설명회 일정 중 실적발표 · 영업이익 단위 억원(네이버 금융, FnGuide 컨센서스) · 앞으로 7일 먼저 표시":"Nasdaq 실적 캘린더 · 시가총액 300억 달러 이상 · 날짜는 미국 기준(개장 전 = 한국 밤, 장 마감 후 = 한국 다음날 새벽)"} · ${esc(EARN.updated_at)} 갱신</div>`;
+    `<div class="calnote">${earnTab==="kr"?"KRX KIND 기업설명회 일정 중 실적발표 · 영업이익 단위 억원(네이버 금융, FnGuide 컨센서스) · 앞으로 7일 먼저 표시":"Yahoo Finance 실적 캘린더 · 시가총액 300억 달러 이상 · 날짜는 미국 기준(개장 전 = 한국 밤, 장 마감 후 = 한국 다음날 새벽)"} · ${esc(EARN.updated_at)} 갱신</div>`;
   box.onclick=e=>{ const t=e.target.closest("[data-t]"); if(t){ earnTab=t.dataset.t; earnAll=false; renderEarnings(); return; }
     const m=e.target.closest("[data-more]"); if(m){ earnAll=m.dataset.more==="1"; renderEarnings(); } };
 }
@@ -1169,7 +1170,7 @@ function calendarHTML(){
     : (rows.some(r=>r.ff&&r.ff.length)
         ? `이전·예상 = ForexFactory 이번 주 일정(전월비 등, 발표 주간에만 제공) · 그 외 이전 = 이 페이지 수집 데이터(최근 발표치)`
         : `이전 = 가장 최근 발표치(이 페이지 수집 데이터) · 예상 = 시장 컨센서스${hasCons?"":"(아직 입력 없음)"}`)
-      + `<br>실제 = 발표 후 FRED(미국 지표)·Nasdaq 경제지표 일정·이 페이지 데이터, 다음 업데이트 때 반영 · 예상보다 <span class="up">높으면 빨강</span>, <span class="dn">낮으면 파랑</span>`;
+      + `<br>실제 = 발표 후 FRED(미국 지표)·Yahoo Finance 경제지표 일정·이 페이지 데이터, 다음 업데이트 때 반영 · 예상보다 <span class="up">높으면 빨강</span>, <span class="dn">낮으면 파랑</span>`;
   return html+`</tbody></table><div class="calnote${local?" loc":""}">${note}</div></div>`;
 }
 

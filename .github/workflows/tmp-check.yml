@@ -8,27 +8,30 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt
-      - name: yahoo calendars check 2 (일회성)
+      - name: yahoo calendars check 3 (일회성)
         run: |
           python - <<'PY'
-          import yfinance as yf, pandas as pd, inspect
+          import yfinance as yf, pandas as pd
           from datetime import date, timedelta
           pd.set_option("display.width", 250); pd.set_option("display.max_columns", 20); pd.set_option("display.max_colwidth", 45)
-          print("SIG earn", inspect.signature(yf.Calendars.get_earnings_calendar))
-          print("SIG econ", inspect.signature(yf.Calendars.get_economic_events_calendar))
-          for d in ["2026-12-01", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-08", "2026-12-15"]:
+          def us(ec):
+              return ec[ec["Region"] == "US"] if len(ec) and "Region" in ec else ec
+          for d in ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"]:
               s0 = date.fromisoformat(d)
-              cal = yf.Calendars(start=s0, end=s0 + timedelta(days=1))
-              ec = cal.get_economic_events_calendar(limit=100)
-              us = ec[ec["Region"] == "US"] if len(ec) else ec
-              print("== DAY", d, "all", len(ec), "US", len(us))
-              print(us[["Event Time", "For", "Actual", "Expected", "Last", "Revised"]].to_string())
-          cal = yf.Calendars(start=date(2027, 1, 20), end=date(2027, 2, 3))
-          e1 = cal.get_earnings_calendar(market_cap=30e9, filter_most_active=False, limit=100)
-          print("EARN peak rows", len(e1))
-          try:
-              e2 = cal.get_earnings_calendar(market_cap=30e9, filter_most_active=False, limit=100, offset=100)
-              print("EARN offset100 rows", len(e2), list(e2.index[:5]))
-          except Exception as ex:
-              print("offset ERR", repr(ex)[:200])
+              ec = yf.Calendars(start=s0, end=s0 + timedelta(days=1)).get_economic_events_calendar(limit=100)
+              u = us(ec); print("== DAY", d, "all", len(ec), "US", len(u))
+              if len(u): print(u.to_string())
+          # 기간 조회 + offset 으로 얼마나 과거까지 있는지
+          cal = yf.Calendars(start=date(2026, 11, 28), end=date(2026, 12, 21))
+          allrows = []
+          for off in range(0, 1000, 100):
+              ec = cal.get_economic_events_calendar(limit=100, offset=off)
+              if not len(ec): break
+              allrows.append(ec)
+              if len(ec) < 100: break
+          a = pd.concat(allrows) if allrows else pd.DataFrame()
+          u = us(a); print("RANGE total", len(a), "US", len(u))
+          if len(u):
+              u = u.sort_values("Event Time")
+              print(u[["Event Time", "For", "Actual", "Last"]].to_string())
           PY

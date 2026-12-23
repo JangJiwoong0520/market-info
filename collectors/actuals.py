@@ -100,6 +100,13 @@ def compute(rule: dict, d: str, today: str) -> float | None:
     if not obs:
         return None
     log.info("  · 실제치 %s: 빈티지 %s, 관측 %s = %s", rule["series"], vd, obs[-1]["date"], obs[-1]["value"])
+    return _calc(rule, obs)
+
+
+def _calc(rule: dict, obs: list[dict]) -> float | None:
+    """관측값 목록(오래된 것부터)의 마지막 값을 규칙(calc)대로 계산."""
+    if not obs:
+        return None
     vals = [to_float(o["value"]) for o in obs]
     how, scale = rule.get("calc", "pct1"), float(rule.get("scale", 1))
     if how == "level":
@@ -114,6 +121,37 @@ def compute(rule: dict, d: str, today: str) -> float | None:
         base = next((to_float(o["value"]) for o in obs if o["date"] == prev), None)
         return (vals[-1] / base - 1) * 100 if base else None
     return None
+
+
+def add_extra(events: list[dict], extra: list[dict], rules: dict, now: datetime) -> tuple[int, list[str]]:
+    """ForexFactory에 없는 항목(예: PCE 전년비)을 이름이 맞는 미국 일정에 덧붙인다 (config calendar_extra_ff).
+    예상치는 없고, '이전'은 발표 전날 기준 FRED 값으로 계산해 고정, '실제'는 발표 후 attach()가 FRED로 채움."""
+    n, errors = 0, []
+    today_fred = now.astimezone(FRED_TZ).date()
+    for ev in events:
+        if ev.get("country") != "US" or not re.fullmatch(r"\d\d:\d\d", ev.get("time") or ""):
+            continue
+        for x in extra:
+            if x.get("match", "\0") not in ev["event"]:
+                continue
+            d = date.fromisoformat(et_date(ev["date"], ev["time"]))
+            have = {f.get("key") for f in ev.get("ff") or []}
+            for it in x.get("items") or []:
+                if it["key"] in have:
+                    continue
+                prev, rule = "", rules.get(it["key"])
+                if rule:
+                    try:
+                        obs = vintage(rule["series"], min(d - timedelta(days=1), today_fred).isoformat())
+                        v = _calc(rule, obs)
+                        prev = fmt_like(v, it.get("like", "0.0%")) if v is not None else ""
+                    except Exception as e:  # noqa: BLE001
+                        errors.append(f"{it['key']}(FRED {rule.get('series')} 이전 값): {str(e)[:120]}")
+                ev.setdefault("ff", []).append({"name": it.get("name", it["key"]), "key": it["key"], "prev": prev, "fc": "", "extra_item": True})
+                n += 1
+            # 헤드라인 먼저, 근원 다음 / 전월비 먼저, 전년비 다음
+            ev["ff"].sort(key=lambda f: ("근원" in (f.get("name") or ""), "전년" in (f.get("name") or "")))
+    return n, errors
 
 
 # ── Nasdaq 경제지표 일정: FRED에 없거나(ISM PMI·미시간대 심리 등) FRED가 아직 안 올린 지표의 실제치 ──

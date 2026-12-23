@@ -500,8 +500,17 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             failed.append({"id": "forexfactory", "name": "일정 컨센서스", "error": mask(str(e))[:200]})
             log.warning("  ✗ ForexFactory: %s", mask(str(e))[:200])
-    attach_prev_consensus(events, cfg, inds, objs)
     now = datetime.now(KST)
+    extra_ff = cfg.get("calendar_extra_ff") or []
+    if extra_ff:                                           # ForexFactory에 없는 항목(PCE 전년비 등) 덧붙이기
+        try:
+            n_x, x_err = actuals.add_extra(events, extra_ff, cfg.get("calendar_actuals") or {}, now)
+            log.info("  ✓ 덧붙인 항목 %d건 (FF에 없는 PCE 전년비 등)", n_x)
+            for e in x_err:
+                failed.append({"id": "actuals", "name": "일정 덧붙인 항목", "error": mask(e)[:200]})
+        except Exception as e:  # noqa: BLE001
+            failed.append({"id": "actuals", "name": "일정 덧붙인 항목", "error": mask(str(e))[:200]})
+    attach_prev_consensus(events, cfg, inds, objs)
     rules = cfg.get("calendar_actuals") or {}
     if rules:                                              # 발표된 美 지표의 실제치 (FRED에서 계산)
         try:

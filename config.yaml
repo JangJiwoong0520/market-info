@@ -288,6 +288,16 @@ calendar:
 # 주요 일정 '실제치' — ForexFactory 항목 제목(영문) → FRED 시리즈와 계산 방식 (collectors/actuals.py)
 #  calc: pct1 전월비 % / pct12 전년동월비 % / diff 전월 대비 증감 / level 값 그대로, scale: 단위 맞춤(천명 → 명 등)
 #  시리즈는 FRED 시리즈 페이지에서 제목·계절조정 여부 확인 (2026-11-14). 예상치(ForexFactory)와 같은 기준(계절조정 등)으로 맞춤
+# ForexFactory에 없는 항목을 일정에 덧붙임 (이름에 match가 들어간 미국 일정). 예상치는 없고, 이전·실제는 FRED로 계산
+# (FF는 PCE 발표 때 '근원 PCE 전월비'만 줌 → 헤드라인 PCE 전월·전년비, 근원 PCE 전년비 추가, 2026-12-24)
+calendar_extra_ff:
+  - match: "PCE"
+    items:
+      - { key: "PCE Price Index m/m",      name: "PCE 물가 전월비" }
+      - { key: "PCE Price Index y/y",      name: "PCE 물가 전년비" }
+      - { key: "Core PCE Price Index m/m", name: "근원 PCE 전월비" }
+      - { key: "Core PCE Price Index y/y", name: "근원 PCE 전년비" }
+
 # 실제치 보조 출처 (FRED에 없거나 FRED가 아직 안 올린 지표): yahoo(기본, 2026-12-22~), nasdaq — 순서대로 시도
 calendar_actuals_fallback: [yahoo]
 calendar_actuals:
@@ -304,6 +314,9 @@ calendar_actuals:
   "Average Hourly Earnings m/m": { series: CES0500000003, calc: pct1 }
   "Unemployment Claims":         { series: ICSA,     calc: level }
   "Core PCE Price Index m/m":    { series: PCEPILFE, calc: pct1 }
+  "Core PCE Price Index y/y":    { series: PCEPILFE, calc: pct12 }        # 아래 calendar_extra_ff로 덧붙이는 항목
+  "PCE Price Index m/m":         { series: PCEPI,    calc: pct1 }
+  "PCE Price Index y/y":         { series: PCEPI,    calc: pct12 }
   "Personal Income m/m":         { series: PI,       calc: pct1 }
   "Personal Spending m/m":       { series: PCE,      calc: pct1 }
   "Advance GDP q/q":             { series: A191RL1Q225SBEA, calc: level }  # 전기비 연율

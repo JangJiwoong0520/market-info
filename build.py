@@ -379,7 +379,7 @@ def freeze_past(events: list[dict], old_events: list[dict], now: datetime, week_
                 prev_ff = {f.get("key") or f.get("name"): f for f in o["ff"]}
                 for f in e["ff"]:
                     pf = prev_ff.get(f.get("key") or f.get("name")) or {}
-                    if pf.get("act") and not f.get("act"):
+                    if pf.get("act") and not f.get("act") and pf.get("act_src") != "Yahoo":   # Yahoo 값은 매번 다시 맞춤
                         f.update({k: pf[k] for k in ("act", "vs", "act_src") if k in pf})
         if "prev" in e:
             cur_key, cur_val = e.get("prev_key"), e.get("prev")

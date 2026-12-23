@@ -92,6 +92,19 @@ def load_calendar() -> list[dict]:
     return cal.get("events", [])
 
 
+# 우리 일정 이름 → 그 일정에 붙일 ForexFactory 항목 이름에 들어가는 말 (같은 시각에 일정이 여럿일 때 나눠 붙이는 기준)
+# ※ 2026-12-23: GDP와 개인소득·지출(PCE)이 같은 22:30 → 두 일정에 GDP·PCE 항목이 똑같이 다 붙음
+FF_HINTS = [("GDP", ["GDP"]), ("PCE", ["PCE", "Personal"]), ("개인소득", ["PCE", "Personal"]), ("CPI", ["CPI"]), ("소비자물가", ["CPI"]),
+            ("PPI", ["PPI"]), ("생산자물가", ["PPI"]), ("고용", ["Non-Farm", "Unemployment Rate", "Average Hourly", "Employment"]),
+            ("소매판매", ["Retail"]), ("실업수당", ["Unemployment Claims"]), ("내구재", ["Durable"]), ("ISM", ["ISM"]),
+            ("미시간", ["UoM"]), ("JOLTS", ["JOLTS"]), ("구인", ["JOLTS"]), ("FOMC", ["FOMC", "Federal Funds"]),
+            ("컨퍼런스보드", ["CB Consumer"]), ("주택", ["Housing", "Home", "Building"])]
+
+
+def _hints(event: str) -> list[str]:
+    return [w for k, ws in FF_HINTS if k in event for w in ws]
+
+
 def merge(events: list[dict], ff: list[dict], today: str) -> list[dict]:
     """우리 일정(미국) 중 같은 한국시간 날짜·시각의 ForexFactory 항목을 붙이고, 남는 중요 항목은 별도 줄로.
     today 이전 일정은 뺀다 (공개 페이지 build.py는 '이번 주' 보기를 위해 이번 주 월요일을 넘긴다)."""
@@ -108,7 +121,10 @@ def merge(events: list[dict], ff: list[dict], today: str) -> list[dict]:
     for ev in out:
         if ev.get("country") != "US":
             continue
-        hits = [i for i, r in enumerate(rows) if r["date"] == ev["date"] and r["time"] == ev.get("time")]
+        hits = [i for i, r in enumerate(rows) if r["date"] == ev["date"] and r["time"] == ev.get("time") and i not in used]
+        hw = _hints(ev["event"])
+        if hw:                                             # 이름으로 알 수 있는 일정이면 관련 항목만 (나머지는 다른 일정·별도 줄로)
+            hits = [i for i in hits if any(w.lower() in rows[i]["key"].lower() for w in hw)]
         if hits:
             hits.sort(key=lambda i: ("근원" in rows[i]["name"], rows[i]["name"]))   # 헤드라인 먼저, 근원 다음
             ev["ff"] = [{"name": rows[i]["name"], "key": rows[i]["key"], "prev": rows[i]["prev"], "fc": rows[i]["fc"]} for i in hits]

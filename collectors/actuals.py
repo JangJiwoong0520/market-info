@@ -184,13 +184,21 @@ def nasdaq_actual(f: dict, et_day: str, et_time: str) -> str | None:
 #   ※ 지난 약 2주치만 조회됨 → 발표 직후 실행에서 채우는 용도
 _yh: dict[str, list[dict]] = {}
 _yh_down: list[str] = []
-YH_ALIAS = [("*", ""), ("m/m", "mm"), ("y/y", "yy"), ("q/q", "qq"), ("ex food/energy/tr", "supercore"), ("ex food/energy", "core"),
+YH_ALIAS = [("*", ""), ("deflator", "price index"), ("prices", "price"), ("m/m", "mm"), ("y/y", "yy"), ("q/q", "qq"), ("ex food/energy/tr", "supercore"), ("ex food/energy", "core"),
             ("exfood/energy", "core"), ("final demand", "headline"), ("n-mfg", "services"), ("non-mfg", "services"), ("non-manufacturing", "services"),
             ("mfg", "manufacturing"), ("u mich", "uom"), ("umich", "uom"), ("michigan", "uom"), ("final", "revised"),
             ("1yr inf", "1y inflation expectations"), ("1-yr inf", "1y inflation expectations"),
             ("5-yr inf", "5y inflation"), ("5yr inf", "5y inflation"), ("non-farm", "nonfarm"), ("payrolls", "employment change")]
 YH_STOP = {"the", "of", "index", "indx", "sa", "nsa", "consumer", "change", "chg", "rate"}
-YH_QUAL = {"core", "supercore", "prelim", "revised", "5y", "services", "manufacturing", "mm", "yy", "qq"}   # 다르면 다른 지표
+YH_QUAL = {"core", "supercore", "prelim", "revised", "5y", "services", "manufacturing", "price"}   # 한쪽에만 있으면 다른 지표
+YH_PERIOD = {"mm", "yy", "qq"}                                       # 둘 다 적혀 있는데 다르면 다른 지표
+
+
+def _yscore(key: set[str], name: set[str]) -> float:
+    s = len(key & name) / max(1, len(key)) - 0.5 * len((key ^ name) & YH_QUAL)
+    if key & YH_PERIOD and name & YH_PERIOD and not key & name & YH_PERIOD:
+        s -= 0.5
+    return s
 
 
 def _ytok(s: str) -> set[str]:
@@ -241,7 +249,7 @@ def yahoo_actual(f: dict, et_day: str, et_time: str) -> str | None:
     p, pv = parse_num(like), parse_num(f.get("prev") or "")
     scale = MULT[p[2]] if p and p[2] in ("K", "M", "B", "T") else 1      # Yahoo는 표시 단위(천·백만) 그대로
     same = lambda r: bool(pv and r["last"] is not None and abs(r["last"] * (MULT[pv[2]] if pv[2] in ("K", "M", "B", "T") else 1) - pv[0]) <= 0.051 * (MULT[pv[2]] if pv[2] in ("K", "M", "B", "T") else 1))
-    score = lambda r: len(key & _ytok(r["name"])) / max(1, len(key)) - 0.5 * len((_ytok(r["name"]) & YH_QUAL) - key)
+    score = lambda r: _yscore(key, _ytok(r["name"]))
     pool = [r for r in rows if score(r) >= 0.5]
     if not pool:
         return None

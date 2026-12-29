@@ -623,7 +623,7 @@ def main() -> int:
             failed.append({"id": "sectors", "name": "섹터별 강세", "error": mask(str(e))[:200]})
             log.warning("  ✗ 섹터별 강세: %s", mask(str(e))[:200])
 
-    # 국내주식 스크리너 (네이버 금융 500종목) — 요청이 많아 한국 장 마감 후, 새 거래일 자료가 있을 때만 한 번
+    # 국내주식 스크리너 (네이버 금융, 시총 2,000억 이상) — 요청이 많아 한국 장 마감 후, 새 거래일 자료가 있을 때만 한 번
     # (장중·밤·아침 실행과 휴장일엔 건너뜀. 수동 --only screener 와 --full 은 바로)
     scr_cfg = cfg.get("screener") or {}
     if scr_cfg.get("enabled") and (not only or "screener" in only):

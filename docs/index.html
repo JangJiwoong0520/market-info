@@ -360,6 +360,8 @@ footer .disc{margin-top:10px;color:var(--sub);font-weight:700}
 .milbox .sec small{color:var(--mute)}
 .milbox .hold{margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:12.5px}
 .bd.mil{color:#fff;background:var(--acc)}
+.milbox .cnt{margin-top:6px;font-size:12.5px;color:var(--tx)}
+.milbox .src{margin-top:6px;font-size:12px;color:var(--mute)}.milbox .src a{color:var(--mute)}
 .scrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
 .scrow .per{margin-left:0}
 .scs{font:inherit;font-size:13px;font-weight:700;color:var(--tx);background:var(--seg);border:0;border-radius:12px;padding:8px 10px}
@@ -964,7 +966,7 @@ document.addEventListener("click",e=>{
 // ── 국내주식 스크리너 ──
 const SC={cond:new Set(lsGet("sc_cond",[])), mkt:lsGet("sc_mkt","all"), sort:lsGet("sc_sort","score"), view:lsGet("sc_view","rank"), lim:50, open:""};
 function scConds(){ const r=(SCR&&SCR.rules)||{}, n=r.streak_days||5;
-  return [["mil","★ 밀리어네어 원칙"],["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`],["nh","52주 신고가"],["bo",`${r.breakout_days||20}일 신고가 돌파`],
+  return [["mil","★ 밀리어네어 원칙"],["tf","★ 추세추종매매"],["tb",`3일 박스권 ${((r.trend_following||{}).box_max)||10}%↓`],["fo",`외국인·기관 ${n}일 연속 순매수`],["f",`외국인 ${n}일 연속`],["o",`기관 ${n}일 연속`],["cu","컨센서스 상향"],["al","이평 정배열(5>10>20>60)"],["an",`정배열 전환 ${r.align_new_days||5}일 이내`],["vx",`거래량 ${r.volume_mult||2}배↑`],["nh","52주 신고가"],["bo",`${r.breakout_days||20}일 신고가 돌파`],
     ["tv",`거래대금 상위 ${r.turnover_top||50}`],["hot",`과열 (RSI ${r.rsi_hot||70}↑)`],["cold",`침체 (RSI ${r.rsi_cold||30}↓)`]]; }
 const SCSORT=[["score","충족 많은 순"],["ch","등락률"],["up","상승여력"],["f5","외국인 5일"],["o5","기관 5일"],["vr","거래량 배수"],["tv","거래대금"],["h52","52주 고가 근접"],["rsi","RSI 높은 순"],["-rsi","RSI 낮은 순"],["cap","시가총액"]];
 // ★ 밀리어네어 원칙: 켜면 조건 설명·오늘의 주도 업종·보유 원칙을 보여 줌 (설정값은 config.yaml screener.millionaire)
@@ -979,9 +981,30 @@ function milBox(){
     <li><b>대장주</b>: 업종 안 20일 평균 거래대금 ${m.leaders_per_sector||2}위 이내 + 60일 수익률이 업종 중간 이상</li></ol>
     <div class="hold"><b>보유 원칙</b> · ${L}일선 이탈 시 정리·비중 축소 · 수익 50% 넘으면 원금 회수 · 감정 배제, 예측 말고 추세 추종<br>대주주 지분 매각 공시·분식회계 이슈는 걸러지지 않으니 직접 확인하세요.</div></div>`;
 }
+// ★ 추세추종매매: 사용자가 준 블로그('조건검색식 [추세 입문 2편]')의 9개 조건 + 매수 방법 요약 (설정값 config.yaml screener.trend_following)
+function tfBox(){
+  const t=(SCR.rules||{}).trend_following||{}, R=SCR.rows||[];
+  const n9=R.filter(r=>(r.k||{}).tf).length, n8=R.filter(r=>(r.k||{}).tf8).length, nb=R.filter(r=>(r.k||{}).tf&&(r.k||{}).tb).length;
+  const eok=v=>v>=10000?`${fmt(v/10000,0)}조`:`${fmt(v,0)}억`;
+  return `<div class="milbox"><b>★ 추세추종매매</b> — 아래 9가지를 모두 충족한 종목
+    <ol><li>시가총액 ${eok(t.cap_min||2000)} ~ ${eok(t.cap_max||20000)}</li>
+    <li>52주 고점 -${t.near_high||25}% 이내</li>
+    <li>종가가 ${t.ma_long||150}일선 위</li>
+    <li>상장주식 ${fmt((t.shares_min||1e7)/1e4,0)}만 ~ ${fmt((t.shares_max||8e7)/1e4,0)}만 주</li>
+    <li>52주 저점보다 ${t.from_low||50}% 이상 위</li>
+    <li>평소 거래대금(${t.tv_avg_days||50}일 평균) ${t.tv_avg_min||10}억 이상</li>
+    <li>최근 ${t.tv_spike_days||120}거래일 안에 하루 거래대금 ${t.tv_spike_min||500}억 이상</li>
+    <li>종가가 ${t.ma_mid||50}일선 위</li>
+    <li>${t.ma_long||150}일선 ${t.ma_long_up_days||20}거래일 연속 상승</li></ol>
+    <div class="cnt">9개 충족 <b>${n9}</b>종목 · ${t.tv_spike_min||500}억 조건 뺀 8개 <b>${n8}</b>종목 · 9개 + 3일 박스권 ${t.box_max||10}% 이하 <b>${nb}</b>종목</div>
+    <div class="hold"><b>고르고 사는 법</b> · 걸린 종목 차트에서 거래대금 실린 장대음봉·시장보다 약한 종목을 지우고, 테마마다 강한 1~2종목만 남김
+    · 최근 3~10거래일 폭이 줄어든 종목의 막힌 고가를 돌파할 때 매수, 돌파일 거래대금이 평소(50일 평균) 이상이어야 힘 있는 돌파
+    · 100종목 넘게 걸리면 500억 조건을 켜고, 10종목도 안 되면 시가총액 상한(10조까지)·52주 고점 25%·150일선 연속 상승부터 완화 (150일선 위·52주 저점 50%는 항상 유지)</div>
+    <div class="src">출처: 사용자가 공유한 블로그 글 '<a href="https://m.blog.naver.com/PostView.naver?blogId=aksd374&logNo=224531512498" target="_blank" rel="noopener">조건검색식 [추세 입문 2편]</a>' · 상장주식 수 = 시가총액 ÷ 종가 근사</div></div>`;
+}
 function scBadges(r){
   const b=[], k=r.k||{}, n=(SCR.rules||{}).streak_days||5;
-  const mil=k.mil?`<span class="bd mil">★ 밀리어네어</span>`:"";
+  const mil=(k.mil?`<span class="bd mil">★ 밀리어네어</span>`:"")+(k.tf?`<span class="bd mil">★ 추세추종</span>`:"")+(k.tf&&k.tb?`<span class="bd">3일 폭 ${fmt(r.box,1)}%</span>`:"");
   if(r.fs>=n) b.push(`외인 ${r.fs}일`); if(r.os>=n) b.push(`기관 ${r.os}일`);
   if(k.cu) b.push("컨센↑"); if(k.an) b.push(`정배열 전환`); else if(k.al) b.push(`정배열 ${r.al}일`);
   if(k.vx) b.push(`거래량 ${fmt(r.vr,1)}배`); if(k.nh) b.push("52주 신고가"); else if(k.bo) b.push(`${(SCR.rules||{}).breakout_days||20}일 신고가`);
@@ -1002,6 +1025,8 @@ function scDetail(r){
     ["정배열",r.al?`${r.al}일째`:"아님",""],["20일선 이격",pct(r.d20),dir(r.d20)],["거래량 배수",r.vr==null?"–":`${fmt(r.vr,1)}배`,""],
     ["5일",pct(r.r5),dir(r.r5)],["20일",pct(r.r20),dir(r.r20)],["60일",pct(r.r60),dir(r.r60)],
     ["52주 최고가",r.hi52?n0(r.hi52):"–",""],["52주 고가 대비",r.h52==null?"–":pct(r.h52),dir(r.h52)],["시가총액",r.cap?fmt(r.cap/10000,1)+"조":"–",""],
+    ["150일선 상승",r.up150!=null?`${r.up150}일째`:"–",""],["52주 저점 대비",r.l52==null?"–":pct(r.l52),dir(r.l52)],["3일 박스폭",r.box==null?"–":`${fmt(r.box,1)}%`,""],
+    ["평소 거래대금",r.tv50==null?"–":`${n0(r.tv50)}억`,""],["120일 최대 거래대금",r.tvmax==null?"–":`${n0(r.tvmax)}억`,""],["상장주식수",r.shares?`${fmt(r.shares/1e4,0)}만주`:"–",""],
     ["50일선 이격",r.d50==null?"–":pct(r.d50),dir(r.d50)],["거래량 추세",r.vtr==null?"–":`${fmt(r.vtr,2)}배`,""],["업종 강도",r.srank?`${r.srank}위`:"–",""],
     ["RSI(14)",r.rsi==null?"–":fmt(r.rsi,1),r.rsi==null?"":r.rsi>=((SCR.rules||{}).rsi_hot||70)?"up":r.rsi<=((SCR.rules||{}).rsi_cold||30)?"dn":""],["거래대금",r.tv==null?"–":`${n0(r.tv)}억`,""],["거래대금 순위",r.tvr?`${r.tvr}위`:"–",""]];
   return `<div class="scd"><div class="scg">${g.map(([l,v,c])=>`<div><span class="l">${l}</span><span class="v ${c}">${v}</span></div>`).join("")}</div>
@@ -1059,13 +1084,13 @@ function renderScreener(){
     list=rows.slice(0,SC.lim).map(scRow).join("")+(rows.length>SC.lim?`<button type="button" class="emore" data-more="1">더 보기 (${rows.length-SC.lim}종목 더)</button>`:"");
   }
   box.innerHTML=`<div class="sc">
-    <div class="scf"><div class="chips">${scConds().map(([k,l])=>`<button type="button" class="chip${k==="mil"?" mil":""}${SC.cond.has(k)?" on":""}" data-cond="${k}" aria-pressed="${SC.cond.has(k)}">${esc(l)}</button>`).join("")}</div>${SC.cond.has("mil")?milBox():""}
+    <div class="scf"><div class="chips">${scConds().map(([k,l])=>`<button type="button" class="chip${k==="mil"||k==="tf"?" mil":""}${SC.cond.has(k)?" on":""}" data-cond="${k}" aria-pressed="${SC.cond.has(k)}">${esc(l)}</button>`).join("")}</div>${SC.cond.has("mil")?milBox():""}${SC.cond.has("tf")?tfBox():""}
       <div class="scrow"><div class="per" role="group" aria-label="시장">${[["all","전체"],["코스피","코스피"],["코스닥","코스닥"]].map(([k,l])=>`<button type="button" data-mkt="${k}" class="${k===SC.mkt?"on":""}">${l}</button>`).join("")}</div>
         <div class="per" role="group" aria-label="보기">${[["rank","전체 순위"],["ind","업종별"]].map(([k,l])=>`<button type="button" data-view="${k}" class="${k===SC.view?"on":""}">${l}</button>`).join("")}</div>
         <select class="scs" aria-label="정렬">${SCSORT.map(([k,l])=>`<option value="${k}"${k===SC.sort?" selected":""}>${l}</option>`).join("")}</select></div></div>
     <div class="scsum"><b>${rows.length}</b>종목${SC.cond.size?` · 켠 조건 ${SC.cond.size}개 모두 충족`:" · 조건을 켜면 걸러집니다"} · ${fmtDate(SCR.as_of)} 기준</div>
     <div class="sclist">${list||`<div class="empty">조건을 모두 충족하는 종목이 없습니다. 조건을 줄여 보세요.</div>`}</div>
-    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 이 500종목 안 순위 · RSI = 14일(와일더 방식) · ★ 밀리어네어 원칙 = 추세(50일선)·돌파·거래량 증가·주도 업종·대장주 5개 모두 충족(업종 비교는 이 500종목 안, 네이버 업종 기준) · 기업 소개: KRX KIND 상장법인목록·Yahoo Finance · 뉴스: 네이버 금융(제목·링크만, 하루 한 번) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
+    <div class="calnote">시세·투자자별 순매매·목표주가·영업이익 컨센서스·업종: 네이버 금융 · 순매수 금액은 순매매 수량×종가 근사치(억원) · 컨센서스 상향 = 목표주가(0.05%↑) 또는 올해 영업이익 추정치(1%↑)가 최대 ${(SCR.rules||{}).consensus_lookback||31}일 전 기록보다 높음(기록은 매일 쌓임) · 거래량 배수 = 당일 ÷ 직전 10거래일 평균 · 52주 신고가 = 마지막 거래일 장중 고가가 52주 최고가에 닿음 · ${(SCR.rules||{}).breakout_days||20}일 신고가 돌파 = 종가가 직전 ${(SCR.rules||{}).breakout_days||20}거래일 장중 최고가 위 · 거래대금 = 종가×거래량 근사, 스크리너 종목 안 순위 · RSI = 14일(와일더 방식) · ★ 밀리어네어 원칙 = 추세(50일선)·돌파·거래량 증가·주도 업종·대장주 5개 모두 충족(업종 비교는 스크리너 종목 안, 네이버 업종 기준) · ★ 추세추종매매 = 블로그 '조건검색식 [추세 입문 2편]' 9개 조건 · 기업 소개: KRX KIND 상장법인목록·Yahoo Finance · 뉴스: 네이버 금융(제목·링크만, 하루 한 번) · 충족 개수는 매수 쪽 신호만 셈(거래대금·과열·침체 제외) · ${esc(SCR.updated_at||"")} 갱신<br><b>기계적 조건 선별 결과로 매매 권유가 아닙니다.</b></div></div>`;
   if(SC.open){ drawStock(); drawInfo(); }
 }
 document.addEventListener("click",e=>{

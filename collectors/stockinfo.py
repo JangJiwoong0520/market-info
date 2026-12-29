@@ -126,7 +126,9 @@ def collect(cfg: dict, rows: list[dict], old: dict) -> tuple[dict, list[str]]:
 
     # 3) 네이버 뉴스 제목 — 조건 충족 종목 + 시가총액 상위
     top = {r["c"] for r in sorted(rows, key=lambda r: -(r.get("cap") or 0))[: cfg.get("news_top_cap", 100)]}
-    targets = [r["c"] for r in rows if r["c"] in top or any((r.get("k") or {}).values())]
+    # 너무 흔한 조건(3일 박스권 등)·밀리어네어 세부 조건은 빼고, 매수 신호(충족 개수)·밀리어네어·추세추종 종목만 (2026-12-29)
+    key_flags = ("mil", "tf", "tf8", "nh", "bo", "hot", "cold", "tv")
+    targets = [r["c"] for r in rows if r["c"] in top or (r.get("score") or 0) >= 1 or any((r.get("k") or {}).get(f) for f in key_flags)]
     news = {}
     n = cfg.get("news_count", 5)
 

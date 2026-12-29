@@ -711,11 +711,14 @@ def main() -> int:
     }
     write_json("manifest", manifest)
 
-    ok = done - len(failed)
-    log.info("완료: 성공 %d / 실패 %d", ok, len(failed))
+    ind_ids = {i["id"] for i in inds}
+    ind_failed = sum(1 for f in failed if f["id"] in ind_ids)
+    ok = done - ind_failed
+    log.info("완료: 지표 성공 %d / 실패 %d · 기타 실패 %d", ok, ind_failed, len(failed) - ind_failed)
     for f in failed:
         log.info("  - %s(%s): %s", f["name"], f["id"], f["error"])
-    return 1 if ok == 0 else 0
+    # 지표를 받으려 했는데 전부 실패했을 때만 실행 실패로 (일정·실적·기업 소개 같은 부가 자료 실패로 저장까지 막지 않게, 2026-12-29)
+    return 1 if done and ok <= 0 else 0
 
 
 if __name__ == "__main__":
